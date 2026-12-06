@@ -2018,6 +2018,7 @@ def merge_components(
             )
         )
         comps = [sorted(comp) for comp in nx.connected_components(merge_graph)]
+        logger.info(f"merging {len(comps)} group(s) of signals: {[[int(index) for index in comp] for comp in comps]}")
         if plot_en:
             for comp in comps:
                 spatial_comp_plot(
@@ -3793,7 +3794,8 @@ class DemixingState(SignalProcessingState):
                 original_shape = self.a.shape[1]
                 self.merge_signals(merge_threshold, merge_overlap_threshold, plot_en)
 
-                if self.a.shape[1] < original_shape:
+                num_after_merge = self.a.shape[1]
+                if num_after_merge < original_shape:
                     self.update_hals_scheduler()
 
                 self.support_update_routine(
@@ -3801,6 +3803,9 @@ class DemixingState(SignalProcessingState):
                     deletion_threshold,
                     min_brightness=min_brightness_list[iters]
                 )
+                if self.a.shape[1] != original_shape:
+                    logger.info(f"iteration {iters + 1} of {maxiter}: {original_shape} signals, {num_after_merge} after merging, "
+                                f"{self.a.shape[1]} after the support check")
 
 
                 self.update_hals_scheduler()
