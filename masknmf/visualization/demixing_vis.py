@@ -715,7 +715,7 @@ class SingleSessionDemixingVis:
         split the compressed average over the square around a double-clicked pixel into its sources.
         """
 
-        if self._ac_array is None or not self._show_traces or self._press_drawn or not self._same_spot:
+        if self._ac_array is None or not self._show_traces or self._press_drawn or not self._same_spot or ev.button != 1:
             return
         num_frames, height, width = self._shape
         col, row = ev.pick_info["index"]
@@ -856,9 +856,9 @@ class SingleSessionDemixingVis:
     def _click_update(self, ev: pygfx.PointerEvent):
         """
         Priority: a drawn roi, then an existing component, else clear the selection.
-        ctrl / shift on a component grow the group instead of replacing the selection.
+        ctrl / shift on a component grow the group instead of replacing the selection. Only the left button picks.
         """
-        if self._press_drawn or imgui.get_io().want_capture_mouse:
+        if self._press_drawn or imgui.get_io().want_capture_mouse or ev.button != 1:
             return
         # pygfx reports a click after any press and release on one graphic, a pan drag included
         if self._press is not None and (
