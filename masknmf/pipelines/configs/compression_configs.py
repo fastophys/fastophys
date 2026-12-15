@@ -6,7 +6,7 @@ from masknmf.compression.preprocessing import SplineDetrenderBase
 
 @dataclass
 class CompressConfig:
-    block_sizes: tuple[int, int] = (20, 20)
+    block_sizes: tuple[int, int] = (32, 32)
     frame_range: int | None = None
     max_components: int = 20
     sim_conf: int = 5
@@ -23,7 +23,7 @@ class CompressConfig:
 
 @dataclass
 class CompressDenoiseConfig:
-    block_sizes: tuple[int, int] = (20, 20)
+    block_sizes: tuple[int, int] = (32, 32)
     frame_range: int | None = None
     max_components: int = 20
     sim_conf: int = 5
