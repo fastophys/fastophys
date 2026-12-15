@@ -561,6 +561,12 @@ class SingleSessionDemixingVis:
 
         self._bind_click_handlers()
         if self._has_ac and len(self._footprints):
+            # the first click and double-click compute the signals' centers and load their cuda kernels, up to
+            # seconds: pay it at load, on a pixel of signal 0 so every step of both runs
+            ypix, xpix, _lam = self._footprints.footprints[0]
+            row, col = (int(ypix[0]), int(xpix[0])) if len(ypix) else (0, 0)
+            component_at_pixel(self._ac_array.spatial_demixed, self._ac_array.centers, self._shape[1:], (col, row))
+            self._source_lines(slice(row, row + 3), slice(col, col + 3))
             self._select_component(0)
 
     def _make_footprints(self):
@@ -722,15 +728,18 @@ class SingleSessionDemixingVis:
             max(0, row - self._roi_radius),
             min(height, row + self._roi_radius + 1),
         )
-
-        separated_ac_signals, unique_signals = extract_per_trace_roi_averages(
-            self._ac_array, slice(row_start, row_stop), slice(col_start, col_stop)
-        )
         self._selected_signals = None
+        self._traces.set("traces", self._source_lines(slice(row_start, row_stop), slice(col_start, col_stop)))
+        self._set_trace_mode("source")
+        self._status = f"sources over the {row_stop - row_start}x{col_stop - col_start} square at ({row}, {col})"
+
+    def _source_lines(self, rows: slice, cols: slice) -> list:
+        """(label, trace, rgb) lines of the compressed movie, each source, the background and the residual, averaged over the region."""
+        separated_ac_signals, unique_signals = extract_per_trace_roi_averages(self._ac_array, rows, cols)
         # results without a compression, background or residual (suite2p) show the lines they have
         lines = []
         if self._pmd_array is not None:
-            lines.append(("compressed", self._pmd_array[:, row_start:row_stop, col_start:col_stop].mean(dim=(1, 2)).cpu().numpy(), _BASE_LINE_COLORS[0]))
+            lines.append(("compressed", self._pmd_array[:, rows, cols].mean(dim=(1, 2)).cpu().numpy(), _BASE_LINE_COLORS[0]))
         if separated_ac_signals is not None:
             # each source in its mask's color, so the split reads against the panels and the table
             lines += [
@@ -738,12 +747,10 @@ class SingleSessionDemixingVis:
                 for k, trace in zip(unique_signals, separated_ac_signals)
             ]
         if self._fluctuating_background_array is not None:
-            lines.append(("background", self._fluctuating_background_array[:, row_start:row_stop, col_start:col_stop].mean(dim=(1,2)).cpu().numpy(), _BASE_LINE_COLORS[2]))
+            lines.append(("background", self._fluctuating_background_array[:, rows, cols].mean(dim=(1,2)).cpu().numpy(), _BASE_LINE_COLORS[2]))
         if self._residual_array is not None:
-            lines.append(("residual", self._residual_array[:, row_start:row_stop, col_start:col_stop].mean(dim=(1,2)).cpu().numpy(), _BASE_LINE_COLORS[3]))
-        self._traces.set("traces", lines)
-        self._set_trace_mode("source")
-        self._status = f"sources over the {row_stop - row_start}x{col_stop - col_start} square at ({row}, {col})"
+            lines.append(("residual", self._residual_array[:, rows, cols].mean(dim=(1,2)).cpu().numpy(), _BASE_LINE_COLORS[3]))
+        return lines
 
     def _pointer_down(self, name: str, ev: pygfx.PointerEvent):
         # pygfx reports any two quick presses on one panel as a double-click, however far apart
