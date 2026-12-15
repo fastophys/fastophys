@@ -42,6 +42,12 @@ def get_std_based_mask(stack):
     mask = otsu_threshold(std_img)
     return mask
 
+# the maximin spline detrender the glutamate channel is compressed with when compress_config gives none
+DETREND_FRAMES_PER_KNOT = 1000
+DETREND_WINDOW_FRAMES = 1001
+DETREND_SIGMA_FRAMES = 10.0
+
+
 class GlutamateCalciumSpinePipeline(BasePipeline):
 
     def __init__(self,
@@ -74,8 +80,9 @@ class GlutamateCalciumSpinePipeline(BasePipeline):
     @classmethod
     def default_configs(cls) -> dict:
         """
-        Rigid motion correction allowing large shifts, compression with denoising in small blocks over temporally
-        averaged frames, and two positive-signed demixing passes tuned for spines.
+        Rigid motion correction allowing large shifts, compression with denoising in small blocks, and two
+        positive-signed demixing passes tuned for spines. The glutamate channel is detrended with a maximin spline
+        before compression unless compress_config carries its own detrender.
         """
         passes = []
         for _ in range(2):
@@ -326,8 +333,18 @@ class GlutamateCalciumSpinePipeline(BasePipeline):
 
             if glu_video is not None:
                 with self.step("glutamate compression"):
+                    detrender_given = compress_strat.detrender
+                    if detrender_given is None:
+                        num_frames = glu_video.shape[0]
+                        compress_strat.detrender = MaximinSplineDetrend(num_frames=num_frames,
+                                                                        num_knots=max(4, num_frames // DETREND_FRAMES_PER_KNOT),
+                                                                        window=DETREND_WINDOW_FRAMES,
+                                                                        sigma=DETREND_SIGMA_FRAMES,
+                                                                        device=self.torch_device,
+                                                                        edge_mode="line")
                     pmd_glu = compress_strat.compress(glu_video)
                     pmd_glu.export(glu_path)
+                    compress_strat.detrender = detrender_given
             else:
                 pmd_glu = None
 
