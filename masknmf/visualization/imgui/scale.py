@@ -22,6 +22,7 @@ from imgui_bundle import imgui, implot
 from masknmf.visualization.imgui.clipboard import connect_clipboard
 from masknmf.visualization.imgui.keybinds import DESKTOP_SIZE, LARGER, SMALLER, pressed
 from masknmf.visualization.imgui.layout import MIN_RENDER_AREA, collapsed_size, is_notebook_canvas
+from masknmf.visualization.imgui.modifiers import sync_modifiers
 
 DIR_CONFIG = Path.home() / ".config" / "masknmf"
 FILEPATH_SETTINGS = DIR_CONFIG / "settings.json"
@@ -290,6 +291,7 @@ def scale_figure(figure) -> None:
     # NOTE: a partial, since fastplotlib hands a figure to any animation that takes an argument, a bound method included
     figure.add_animations(partial(Scaler.fit_windows, scaler))
     connect_clipboard(figure.imgui_renderer.imgui_context)
+    sync_modifiers(figure)
     figure._masknmf_scaled = True
     if not is_notebook_canvas(figure):
         fit_canvas(figure.canvas)
