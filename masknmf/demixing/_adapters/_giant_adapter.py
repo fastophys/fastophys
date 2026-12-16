@@ -208,6 +208,7 @@ class GiantResults(BaseResults):
 
     pipeline = "giant"
     source = "a GIAnT-MATLAB run folder, or a subcell run folder, its experiment.zarr or one of its trials"
+    patterns = (MATLAB_SUMMARY.name,)
 
     @classmethod
     def expand(cls, path: Path) -> list[Path]:

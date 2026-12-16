@@ -40,6 +40,7 @@ from masknmf.visualization.canvas_server import SESSION_KEY_ENV, SESSION_KEY_HEA
 __all__ = ["PickerServer", "ResultsFile", "ViewerProcess", "find_results", "picker_html"]
 
 PATTERNS_RESULTS = ("*results*.hdf5", "*results*.h5")
+PATTERN_HDF5 = "*.hdf5"  # caiman's CNMF.save writes one under any name, so each is asked of the adapters
 # a run folder is named <timestamp>_<pipeline>
 PATTERN_RUN = re.compile(r"^(\d{8}T\d{6})_(.+)$")
 # a viewer's pages and websocket, ``v/<id>/<resource>``
@@ -133,7 +134,27 @@ _PICKER = Template("""<!DOCTYPE html>
         const filter = document.getElementById('filter')
         const recent = document.getElementById('recent')
         const folders = [...document.querySelectorAll('#tree details')]
+        const KEY_OPEN = 'masknmf-picker-open'
         let active = null
+
+        // a folder's names from the top of the tree down, which tell two folders of one name apart
+        function keyOf (folder) {
+            const names = []
+            for (let node = folder; node !== null; node = node.parentElement.closest('#tree details')) { names.unshift(node.dataset.name) }
+            return names.join('/')
+        }
+        function savedOpen () {
+            try {
+                const saved = JSON.parse(localStorage.getItem(KEY_OPEN) || '{}')
+                return { folders: new Set(saved.folders || []), recent: saved.recent !== false }
+            } catch (e) { return { folders: new Set(), recent: true } }
+        }
+        function saveOpen () {
+            // NOTE: a filter opens the folders with a hit, which is not the state to come back to
+            if (filter.value.trim() !== '') { return }
+            const state = { folders: folders.filter((folder) => folder.open).map(keyOf), recent: recent === null || recent.open }
+            try { localStorage.setItem(KEY_OPEN, JSON.stringify(state)) } catch (e) {}
+        }
 
         function visibleRows () {
             // NOTE: offsetParent stays set inside a closed details in Chrome, so ancestors are checked instead
@@ -169,10 +190,11 @@ _PICKER = Template("""<!DOCTYPE html>
             for (const row of document.querySelectorAll('#tree tr.file')) {
                 row.hidden = !words.every((word) => row.dataset.text.includes(word))
             }
+            const saved = savedOpen()
             for (const folder of folders) {
                 const hit = folder.querySelector('tr.file:not([hidden])') !== null
                 folder.hidden = !hit
-                folder.open = words.length > 0 && hit
+                folder.open = words.length > 0 ? hit : saved.folders.has(keyOf(folder))
             }
             setActive(visibleRows()[0])
         })
@@ -208,6 +230,11 @@ _PICKER = Template("""<!DOCTYPE html>
         try {
             if (localStorage.getItem('masknmf-picker-sort') === 'newest') { sortFolders('newest') }
         } catch (e) {}
+        // the folders open as they were left, so the page comes back the same after a viewer
+        const saved = savedOpen()
+        for (const folder of folders) { folder.open = saved.folders.has(keyOf(folder)) }
+        if (recent !== null) { recent.open = saved.recent }
+        for (const folder of recent === null ? folders : [...folders, recent]) { folder.addEventListener('toggle', saveOpen) }
 
         const rowsViewer = [...document.querySelectorAll('#viewers tr[data-viewer]')]
         async function refreshViewers () {
@@ -226,7 +253,7 @@ _PICKER = Template("""<!DOCTYPE html>
         if (rowsViewer.length > 0) { setInterval(refreshViewers, 2000) }
         // NOTE: chrome restores a no-store page from its back-forward cache too, with the viewers listed before the pick
         window.addEventListener('pageshow', (event) => { if (event.persisted) { location.reload() } })
-        // the folders start collapsed again, so the old scroll offset would only hide the open viewers under the header
+        // the page comes back at its top, where the open viewers are listed
         history.scrollRestoration = 'manual'
     </script>
 </body>
@@ -311,7 +338,8 @@ class ViewerProcess:
 def find_results(folder: str | os.PathLike) -> list[ResultsFile]:
     """
     Find the masknmf results files below a folder, one per results file: its newest curated file when it has one;
-    and the files of other pipelines' results an adapter opens, by the adapters' file patterns.
+    and the files of other pipelines' results an adapter opens: those of the adapters' file patterns, and every
+    ``.hdf5`` file that holds no masknmf stage, which caiman's ``CNMF.save`` output is.
 
     Not entered: hidden folders, folders starting with ``_`` (archives), zarr and n5 stores (by name or by a
     zarr's own marker files), ``node_modules``, ``__pycache__``, ``site-packages`` and FUSE mounts such as sshfs,
@@ -353,6 +381,7 @@ def find_results(folder: str | os.PathLike) -> list[ResultsFile]:
             os.path.join(dirpath, name)
             for name in filenames
             if any(fnmatch.fnmatch(name, pattern) for pattern in patterns_adapter)
+            or (fnmatch.fnmatch(name, PATTERN_HDF5) and not any(fnmatch.fnmatch(name, pattern) for pattern in PATTERNS_RESULTS))
         ]
     num_curated = {}
     for path in paths:
@@ -363,6 +392,7 @@ def find_results(folder: str | os.PathLike) -> list[ResultsFile]:
     for path in latest_results(paths):
         stages = stage_groups(path)
         if len(stages) == 0:
+            paths_adapter.append(path)
             continue
         folder_run = Path(path).parent
         is_run = PATTERN_RUN.match(folder_run.name) is not None
@@ -379,17 +409,22 @@ def find_results(folder: str | os.PathLike) -> list[ResultsFile]:
                 time_modified=stat.st_mtime,
             )
         )
-    for path in paths_adapter:
+    for path in dict.fromkeys(paths_adapter):
         adapter = adapter_for(path)
         if adapter is None:
             continue
         stat = os.stat(path)
+        try:
+            described = adapter.describe(Path(path))
+        except KeyError:
+            # NOTE: a run that stopped early leaves a file without the datasets read here; it is listed as incomplete
+            described = f"{adapter.pipeline}: incomplete"
         files.append(
             ResultsFile(
                 path=path,
                 folder=Path(path).parent.relative_to(folder).as_posix(),
                 run=Path(path).parent.name,
-                stages=[adapter.describe(Path(path))],
+                stages=[described],
                 num_curated=0,
                 num_bytes=stat.st_size,
                 time_modified=stat.st_mtime,

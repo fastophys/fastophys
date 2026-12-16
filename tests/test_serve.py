@@ -192,6 +192,36 @@ def open_viewer(path, process, filepath_log=os.devnull):
     return ViewerProcess(id=7, path=str(path), port=free_port(), key="sesame", process=process, filepath_log=str(filepath_log), time_started=0.0)
 
 
+def test_the_picker_lists_caiman_and_giant_results_and_keeps_its_folders_open(tmp_path):
+    import h5py
+    import numpy as np
+
+    from masknmf.io import group_name_demixing
+    from masknmf.visualization import results_picker
+
+    dir_run = tmp_path / "rec" / "20260101T000000_one-photon-calcium"
+    write_results(dir_run / "results.hdf5", [group_name_demixing()])
+    for name in ("caiman_cnmfe_results.hdf5", "fit.hdf5"):
+        (dir_run / "caiman").mkdir(exist_ok=True)
+        with h5py.File(dir_run / "caiman" / name, "w") as f:
+            f["estimates/C"] = np.zeros((3, 40))
+    with h5py.File(dir_run / "caiman" / "movie.hdf5", "w") as f:
+        f["mov"] = np.zeros((2, 4, 4))
+    (tmp_path / "rec" / "GIAnT" / "source_extraction").mkdir(parents=True)
+    with h5py.File(tmp_path / "rec" / "GIAnT" / "source_extraction" / "experiment_summary.h5", "w") as f:
+        f["Path1/sources/temporal/dF_ls"] = np.zeros((40, 1, 5))
+
+    files = results_picker.find_results(tmp_path)
+    assert sorted((f.folder, f.pipeline, f.name, f.stages) for f in files) == [
+        ("rec", "one-photon-calcium", "results.hdf5", ["demixing"]),
+        ("rec/20260101T000000_one-photon-calcium/caiman", "caiman", "caiman_cnmfe_results.hdf5", ["caiman: 3 components"]),
+        ("rec/20260101T000000_one-photon-calcium/caiman", "caiman", "fit.hdf5", ["caiman: 3 components"]),
+        ("rec/GIAnT/source_extraction", "giant", "experiment_summary.h5", ["GIAnT-MATLAB: 5 sources, 40 frames"]),
+    ]
+    page = results_picker.picker_html(str(tmp_path), files)
+    assert "localStorage.setItem(KEY_OPEN" in page and "folder.addEventListener('toggle', saveOpen)" in page
+
+
 def test_the_picker_lists_and_opens_miniali_results_beside_masknmf_ones(tmp_path):
     import h5py
     from test_adapter_sources import write_miniali_file, write_miniali_split
