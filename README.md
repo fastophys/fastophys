@@ -1,9 +1,9 @@
 # FastOphys
 
-[**Installation**](https://github.com/apasarkar/FastOphysLib#Installation) |
-[**API**](https://github.com/apasarkar/FastOphysLib#API) |
-[**Data Formats**](https://github.com/apasarkar/FastOphysLib#examples) |
-[**Paper**](https://github.com/apasarkar/FastOphysLib#Paper) |
+[**Installation**](https://github.com/fastophys/fastophys#Installation) |
+[**API**](https://github.com/fastophys/fastophys#API) |
+[**Data Formats**](https://github.com/fastophys/fastophys#examples) |
+[**Paper**](https://github.com/fastophys/fastophys#Paper) |
 
 PyTorch implementation of the FastOphys library for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
 - Motion Correction
