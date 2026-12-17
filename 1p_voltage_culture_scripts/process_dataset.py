@@ -1,6 +1,6 @@
-import masknmf
-from masknmf import utils
-from masknmf import display
+import fastophys
+from fastophys import utils
+from fastophys import display
 import os
 import torch
 import numpy as np
@@ -63,11 +63,11 @@ def _crop_and_motion_correct(data: np.ndarray,
         data = data[cfg.frames_crop:cfg.frames_crop*-1]
         
     my_template = torch.from_numpy(data[0])
-    rigid_strategy = masknmf.RigidMotionCorrector(max_shifts = [5, 5],
+    rigid_strategy = fastophys.RigidMotionCorrector(max_shifts = [5, 5],
                                                   template = my_template,
                                                   pixel_weighting=None)
                                                         
-    full_moco_arr = masknmf.motion_correction.RegistrationArray(data,
+    full_moco_arr = fastophys.motion_correction.RegistrationArray(data,
                                                            strategy = rigid_strategy,
                                                            device = cfg.device,
                                                            batch_size = 800)
@@ -80,7 +80,7 @@ def _train_network(mov: np.ndarray,
     pass
 
 def _compress_data(mov: np.ndarray,
-                   network: torch.nn.Module) -> masknmf.CompressionArray:
+                   network: torch.nn.Module) -> fastophys.CompressionArray:
     pass
 
 def _load_data(cfg: DictConfig) -> np.ndarray:
@@ -112,7 +112,7 @@ def train_denoiser(my_data: np.ndarray,
     if device == 'cpu':
         display("Running PMD to generate training data on CPU")
     
-    pmd_obj = masknmf.compression.pmd_decomposition(my_data,
+    pmd_obj = fastophys.compression.pmd_decomposition(my_data,
                                                     block_sizes,
                                                     my_data.shape[0],
                                                     max_components = cfg.max_components,
@@ -124,18 +124,18 @@ def train_denoiser(my_data: np.ndarray,
                                                     frame_batch_size = cfg.frame_batch_size)
     
     v = pmd_obj.v.cpu()
-    trained_model, _ = masknmf.compression.denoising.train_total_variance_denoiser(v,
+    trained_model, _ = fastophys.compression.denoising.train_total_variance_denoiser(v,
                                                            max_epochs = 5,
                                                            batch_size = 128,
                                                             learning_rate=1e-4)
-    temporal_denoiser = masknmf.compression.PMDTemporalDenoiser(trained_model)
+    temporal_denoiser = fastophys.compression.PMDTemporalDenoiser(trained_model)
     return temporal_denoiser
 
 
 
 def compress_and_denoise_data(my_data: np.ndarray,
                               denoiser: torch.nn.Module,
-                              cfg: DictConfig) -> masknmf.CompressionArray:
+                              cfg: DictConfig) -> fastophys.CompressionArray:
 
     block_sizes = [cfg.block_size_dim1, cfg.block_size_dim2]
 
@@ -143,7 +143,7 @@ def compress_and_denoise_data(my_data: np.ndarray,
     if device == 'cpu':
         display("Compressing data on CPU")
     
-    pmd_obj = masknmf.compression.pmd_decomposition(my_data,
+    pmd_obj = fastophys.compression.pmd_decomposition(my_data,
                                                     block_sizes,
                                                     my_data.shape[0],
                                                     max_components = cfg.max_components,
@@ -159,18 +159,18 @@ def compress_and_denoise_data(my_data: np.ndarray,
 
 
 def _demix_video(pmd_obj: np.ndarray, 
-                 cfg: DictConfig) -> masknmf.DemixingResults: 
+                 cfg: DictConfig) -> fastophys.DemixingResults: 
     
     # Demix
     cutoff_freq = (5/800)*cfg.frame_rate
     v_matrix = pmd_obj.v.cpu().numpy()
     
-    new_v =  masknmf.demixing.filters.high_pass_filter_batch(v_matrix, 
+    new_v =  fastophys.demixing.filters.high_pass_filter_batch(v_matrix, 
                                                             cutoff_freq, 
                                                             cfg.frame_rate)
     
     pmd_obj.to('cpu')
-    threshold_pmd = masknmf.CompressionArray(
+    threshold_pmd = fastophys.CompressionArray(
             pmd_obj.shape,
             pmd_obj.u,
             torch.from_numpy(new_v),
@@ -183,7 +183,7 @@ def _demix_video(pmd_obj: np.ndarray,
         )
 
     num_frames, fov_dim1, fov_dim2 = threshold_pmd.shape
-    highpass_pmd_demixer = masknmf.demixing.signal_demixer.SignalDemixer(
+    highpass_pmd_demixer = fastophys.demixing.signal_demixer.SignalDemixer(
                                                     threshold_pmd,
                                                     device=cfg.device,
                                                     frame_batch_size = cfg.frame_batch_size)
@@ -229,7 +229,7 @@ def _demix_video(pmd_obj: np.ndarray,
     display("Running demixing on unfiltered data") 
     num_frames, fov_dim1, fov_dim2 = pmd_obj.shape
     device = 'cuda'
-    full_pmd_demixer = masknmf.demixing.signal_demixer.SignalDemixer(
+    full_pmd_demixer = fastophys.demixing.signal_demixer.SignalDemixer(
                                                     pmd_obj,
                                                     device=device,
                                                     frame_batch_size=cfg.frame_batch_size)

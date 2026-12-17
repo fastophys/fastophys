@@ -1,11 +1,11 @@
-# masknmf-toolbox
+# FastOphysLib
 
-[**Installation**](https://github.com/apasarkar/masknmf-toolbox#Installation) |
-[**API**](https://github.com/apasarkar/masknmf-toolbox#API) |
-[**Data Formats**](https://github.com/apasarkar/masknmf-toolbox#examples) |
-[**Paper**](https://github.com/apasarkar/masknmf-toolbox#Paper) |
+[**Installation**](https://github.com/apasarkar/FastOphysLib#Installation) |
+[**API**](https://github.com/apasarkar/FastOphysLib#API) |
+[**Data Formats**](https://github.com/apasarkar/FastOphysLib#examples) |
+[**Paper**](https://github.com/apasarkar/FastOphysLib#Paper) |
 
-PyTorch implementation of the masknmf framework for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
+PyTorch implementation of the FastOphysLib framework for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
 - Motion Correction
 - Compression and Denoising
 - Signal Demixing
@@ -19,12 +19,12 @@ Tests are run against Python 3.12 and 3.13, on Linux and Windows using `pip` and
 
 Until the package is published to PyPI, you have a few options to download the software:
 1. `git clone` (recommended)
-2. Download directly from [GitHub (code -> Download ZIP)](https://github.com/apasarkar/masknmf-toolbox)
-3. Install directly from a branch (see [Skip the cloning step](https://github.com/apasarkar/masknmf-toolbox#skip-the-cloning-step))
+2. Download directly from [GitHub (code -> Download ZIP)](https://github.com/apasarkar/FastOphysLib)
+3. Install directly from a branch (see [Skip the cloning step](https://github.com/apasarkar/FastOphysLib#skip-the-cloning-step))
 
 ```bash
-git clone https://github.com/apasarkar/masknmf-toolbox.git
-cd masknmf-toolbox
+git clone https://github.com/apasarkar/FastOphysLib.git
+cd FastOphysLib
 ```
 
 ### pip
@@ -44,7 +44,7 @@ pip install .
 The only tested and supported flavor of `anaconda` is [miniforge3](https://github.com/conda-forge/miniforge?tab=readme-ov-file#requirements-and-installers):
 
 ```bash
-conda create -n masknmf -c conda-forge python=3.12
+conda create -n fastophys -c conda-forge python=3.12
 pip install .
 ```
 
@@ -54,13 +54,13 @@ If your environment is already set up, you can skip the cloning step and install
 
 ```bash
 # with standard venvs 
-$ pip install git+https://github.com/apasarkar/masknmf-toolbox.git@main
+$ pip install git+https://github.com/apasarkar/FastOphysLib.git@main
 # or with UV
-$ uv pip install git+https://github.com/apasarkar/masknmf-toolbox.git@main
+$ uv pip install git+https://github.com/apasarkar/FastOphysLib.git@main
 
 Installed 1 package in 0.63ms
- - masknmf-toolbox==0.1.0 
- + masknmf-toolbox==0.1.0 
+ - fastophys==0.1.0 
+ + fastophys==0.1.0 
 ```
 
 ## GPU Dependencies

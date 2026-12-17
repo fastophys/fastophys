@@ -2,8 +2,8 @@
 
 import fastplotlib as fpl
 
-import masknmf
-from masknmf.multisession import RoicatTrackingResults
+import fastophys
+from fastophys.multisession import RoicatTrackingResults
 
 FOLDER = "X:/data/yu/multiDay_population_imaging/tracking/roicat_tracking_take1"
 
@@ -14,7 +14,7 @@ SESSION_FILES = [
 tracking = RoicatTrackingResults.from_roicat_dir(FOLDER, session_files=SESSION_FILES)
 
 print(tracking)
-viewer = masknmf.MultiSessionDemixingVis(tracking, device="cuda")
+viewer = fastophys.MultiSessionDemixingVis(tracking, device="cuda")
 viewer.show()
 
 fpl.loop.run()

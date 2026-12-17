@@ -4,9 +4,9 @@ import numpy as np
 import pytest
 import torch
 
-import masknmf
-from masknmf.demixing import update_signals
-from masknmf.demixing.signal_demixer import merge_signal_groups
+import fastophys
+from fastophys.demixing import update_signals
+from fastophys.demixing.signal_demixer import merge_signal_groups
 from test_pipelines import cells_movie, close_log
 
 FOV = 64
@@ -43,10 +43,10 @@ def test_a_group_of_one_or_a_signal_named_twice_is_refused(merge_indices, drop):
 
 
 def test_a_signal_split_in_two_comes_back_as_one_and_a_dropped_signal_after_it_is_the_one_removed(tmp_path):
-    pipeline = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path / "runs"), device="cpu")
+    pipeline = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path / "runs"), device="cpu")
     filepath_results = pipeline.run(cells_movie(), frame_rate=30) / "results.hdf5"
     close_log(pipeline)
-    results = masknmf.DemixingResults.from_hdf5(filepath_results)
+    results = fastophys.DemixingResults.from_hdf5(filepath_results)
     a = results.spatial_demixed.to_dense()  ## (pixels, signals)
     c = results.temporal_demixed
     index_split = int((a > 0).sum(dim=0).argmax())
@@ -61,7 +61,7 @@ def test_a_signal_split_in_two_comes_back_as_one_and_a_dropped_signal_after_it_i
     results.flyweight.spatial_demixed = a_split.to_sparse_coo().coalesce()
     results.flyweight.temporal_demixed = torch.cat([c, c[:, [index_split]]], dim=1)
 
-    nmf_config = {k: v for k, v in masknmf.io.read_nmf_config(filepath_results).items() if k != "kind"}
+    nmf_config = {k: v for k, v in fastophys.io.read_nmf_config(filepath_results).items() if k != "kind"}
     merged = update_signals(
         results,
         merge_indices=[[index_split, index_other_half]],

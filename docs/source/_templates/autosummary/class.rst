@@ -4,5 +4,5 @@
 
 .. autoclass:: {{ objname }}
 
-.. minigallery:: masknmf.{{ objname }}
+.. minigallery:: fastophys.{{ objname }}
     :add-heading: Examples

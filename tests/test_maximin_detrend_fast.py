@@ -2,7 +2,7 @@
 import pytest
 import torch
 
-from masknmf.compression.preprocessing import (MaximinSplineDetrend, _point_reflect_pad, rolling_max_doubling,
+from fastophys.compression.preprocessing import (MaximinSplineDetrend, _point_reflect_pad, rolling_max_doubling,
                                                rolling_min_doubling)
 
 F = torch.nn.functional

@@ -11,7 +11,7 @@ from rendercanvas.glfw import GlfwRenderCanvas
 from rendercanvas.offscreen import RenderCanvas
 from wgpu.utils.imgui import ImguiRenderer
 
-from masknmf.visualization.imgui.modifiers import GLFW_FLAGS, on_glfw_mouse_button, sync_modifiers
+from fastophys.visualization.imgui.modifiers import GLFW_FLAGS, on_glfw_mouse_button, sync_modifiers
 
 
 class ShiftLog:

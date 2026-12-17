@@ -3,9 +3,9 @@ requires = ["flit_core >=3.2,<4"]
 build-backend = "flit_core.buildapi"
 
 [project]
-name = "masknmf"
+name = "fastophys"
 version = "0.1.0"
-description = "masknmf pipeline for motion correction, denoising, compression, and demixing of functional neuroimaging data"
+description = "FastOphysLib pipeline for motion correction, denoising, compression, and demixing of functional neuroimaging data"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11, <3.14"  # ">=3.10"
@@ -35,7 +35,7 @@ dependencies = [
     "simplejpeg",
     "glfw",
     "psutil",
-    "lazy_loader>=0.4",  # masknmf/__init__.pyi names load on first use
+    "lazy_loader>=0.4",  # fastophys/__init__.pyi names load on first use
     "pyperclip",
     "oasis-deconv", ## Latest version that allows clean axonal and somatic tracking
     "roicat[latest] >= 1.7.10",
@@ -57,7 +57,7 @@ dev = [
     "pytest>=8.4.0",
     "ruff>=0.11.13",
     "nbmake",
-    "masknmf[docs]",
+    "fastophys[docs]",
 ]
 
 server = ["uvicorn>=0.30", "websockets>=15", "av>=14"]
@@ -65,9 +65,9 @@ server = ["uvicorn>=0.30", "websockets>=15", "av>=14"]
 
 
 [project.scripts]
-masknmf = "masknmf.cli:main"
+fastophys = "fastophys.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/apasarkar/masknmf-toolbox"
-Repository = "https://github.com/apasarkar/masknmf-toolbox"
-Issues = "https://github.com/apasarkar/masknmf-toolbox/issues"
+Homepage = "https://github.com/apasarkar/FastOphysLib"
+Repository = "https://github.com/apasarkar/FastOphysLib"
+Issues = "https://github.com/apasarkar/FastOphysLib/issues"

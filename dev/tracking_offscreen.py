@@ -13,18 +13,18 @@ import imageio.v3 as iio
 import numpy as np
 from imgui_bundle import imgui
 
-import masknmf
-from masknmf.multisession import RoicatTrackingResults
-from masknmf.visualization import multisession_vis
-from masknmf.visualization.imgui.keybinds import MULTISESSION
+import fastophys
+from fastophys.multisession import RoicatTrackingResults
+from fastophys.visualization import multisession_vis
+from fastophys.visualization.imgui.keybinds import MULTISESSION
 
-FOLDER = "X:/data/yu/multiDay_population_imaging/masknmf-multisession-testdata-20/tracking"
+FOLDER = "X:/data/yu/multiDay_population_imaging/fastophys-multisession-testdata-20/tracking"
 SESSION_FILES = None
 OUT = Path(__file__).resolve().parent / "screenshots"
 
 OUT.mkdir(exist_ok=True)
 tracking = RoicatTrackingResults.from_roicat_dir(FOLDER, session_files=SESSION_FILES)
-viewer = masknmf.MultiSessionDemixingVis(tracking)
+viewer = fastophys.MultiSessionDemixingVis(tracking)
 viewer.show()
 figure = viewer._ndw.figure
 figure.canvas.set_logical_size(1600, 1000)

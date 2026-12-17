@@ -1,7 +1,7 @@
 import os
 
 import sys
-import masknmf
+import fastophys
 import tifffile
 import torch
 import numpy as np
@@ -13,7 +13,7 @@ from pathlib import Path
 from omegaconf import DictConfig, OmegaConf
 import hydra
 
-from masknmf import display
+from fastophys import display
 
 class MotionBinDataset:
     """Load a suite2p data.bin imaging registration file."""
@@ -90,7 +90,7 @@ def train_denoiser(cfg: DictConfig) -> None:
     if device == 'cpu':
         display("Running PMD to generate training data on CPU")
     
-    pmd_obj = masknmf.compression.pmd_decomposition(my_data,
+    pmd_obj = fastophys.compression.pmd_decomposition(my_data,
                                                     block_sizes,
                                                     my_data.shape[0],
                                                     max_components = cfg.max_components,
@@ -101,7 +101,7 @@ def train_denoiser(cfg: DictConfig) -> None:
                                                     frame_batch_size = cfg.frame_batch_size)
     
     v = pmd_obj.v.cpu()
-    trained_model, _ = masknmf.compression.denoising.train_total_variance_denoiser(v,
+    trained_model, _ = fastophys.compression.denoising.train_total_variance_denoiser(v,
                                                            max_epochs = 5,
                                                            batch_size = 128,
                                                             learning_rate=1e-4)

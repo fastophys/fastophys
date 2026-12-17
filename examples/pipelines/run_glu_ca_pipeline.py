@@ -13,7 +13,7 @@ from pathlib import Path
 
 import tifffile
 
-from masknmf.pipelines.subcellular import GlutamateCalciumSpinePipeline
+from fastophys.pipelines.subcellular import GlutamateCalciumSpinePipeline
 
 
 def main():

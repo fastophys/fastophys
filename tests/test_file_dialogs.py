@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from masknmf.visualization.imgui import files, portal_dialog
+from fastophys.visualization.imgui import files, portal_dialog
 
 FILTERS = ("Results", "*.hdf5 *.h5", "All files", "*")
 

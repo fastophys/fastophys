@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from masknmf.visualization.contrast import fit_limits, histogram_sampled, sample_frames
+from fastophys.visualization.contrast import fit_limits, histogram_sampled, sample_frames
 
 NUM_FRAMES = 20
 

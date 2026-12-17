@@ -6,8 +6,8 @@ import pytest
 from fastplotlib.widgets.nd_widget._async import run_sync
 from rendercanvas.offscreen import RenderCanvas
 
-from masknmf.cli import timings
-from masknmf.visualization.imgui import TracePlot, frame_slider_map, resolve_time_reference
+from fastophys.cli import timings
+from fastophys.visualization.imgui import TracePlot, frame_slider_map, resolve_time_reference
 
 NUM_FRAMES = 1000
 FRAME_RATE = 30.0

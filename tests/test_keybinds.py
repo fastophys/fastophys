@@ -2,7 +2,7 @@
 
 import pytest
 
-from masknmf.visualization.imgui.keybinds import (
+from fastophys.visualization.imgui.keybinds import (
     CLASSIFICATION,
     DEMIXING,
     DESKTOP_SIZE,

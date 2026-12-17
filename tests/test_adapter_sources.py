@@ -6,13 +6,13 @@ import pytest
 import scipy.sparse as sp
 import torch
 
-import masknmf
-from masknmf import cli
-from masknmf.demixing._adapters import ALIResults, CaimanResults, GiantResults, MiniALIResults, Suite2pResults, adapter_for, suite2p_frame_rate
-from masknmf.demixing._adapters._ali_adapter import running_median
-from masknmf.demixing._adapters._miniali_adapter import roi_average_operator
-from masknmf.demixing._base_results import BaseResults
-from masknmf.io import OpenedResults, load_movie
+import fastophys
+from fastophys import cli
+from fastophys.demixing._adapters import ALIResults, CaimanResults, GiantResults, MiniALIResults, Suite2pResults, adapter_for, suite2p_frame_rate
+from fastophys.demixing._adapters._ali_adapter import running_median
+from fastophys.demixing._adapters._miniali_adapter import roi_average_operator
+from fastophys.demixing._base_results import BaseResults
+from fastophys.io import OpenedResults, load_movie
 
 FRAMES, HEIGHT, WIDTH = 40, 16, 20
 
@@ -281,7 +281,7 @@ def test_a_caiman_file_is_told_from_a_results_file_and_anything_else(tmp_path, c
 
 def test_a_suite2p_plane_opens_with_its_data_bin_as_the_residuals_movie_and_its_shifts(plane):
     opened = OpenedResults.open(plane)
-    assert isinstance(opened.results, BaseResults) and not isinstance(opened.results, masknmf.DemixingResults)
+    assert isinstance(opened.results, BaseResults) and not isinstance(opened.results, fastophys.DemixingResults)
     assert opened.results.shape == (FRAMES, HEIGHT, WIDTH)
     assert opened.results.spatial_demixed.shape[1] == 2
     assert opened.shifts.shape == (FRAMES, 2) and opened.shifts.dtype == np.float32
@@ -295,7 +295,7 @@ def test_a_suite2p_plane_opens_with_its_data_bin_as_the_residuals_movie_and_its_
 def test_raw_traces_of_a_suite2p_plane_are_the_least_squares_fit_of_its_footprints_to_the_movie_minus_its_neuropil(plane):
     results = OpenedResults.open(plane).results
     movie = results.motion_corrected_data
-    raw = masknmf.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu", nonneg=False)
+    raw = fastophys.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu", nonneg=False)
     footprints = results.spatial_demixed.to_dense().numpy()
     target = np.asarray(movie[:], np.float32) - results.fluctuating_background_array[:].numpy()
     expected = np.linalg.lstsq(footprints, target.reshape(FRAMES, -1).T, rcond=None)[0].T
@@ -356,7 +356,7 @@ def test_the_frame_rate_comes_from_suite2p_ops_in_any_version():
 def test_the_launcher_opens_a_suite2p_plane(tmp_path, plane):
     from test_launcher_defaults import render_frames
 
-    from masknmf import launcher
+    from fastophys import launcher
 
     window = launcher.Launcher()
     window.page = "open"
@@ -436,7 +436,7 @@ def test_a_miniali_file_opens_with_its_recording_folder_and_drops_the_frames_pas
     assert isinstance(opened.results, MiniALIResults) and opened.results.shape == (FRAMES, HEIGHT, WIDTH)
     assert opened.results.num_frames_raw == FRAMES + 4 and opened.results.num_frames_analyzed == FRAMES
     assert opened.raw is opened.results.raw_array and opened.raw_source == tmp_path / "recording"
-    assert opened.shifts.shape == (FRAMES, 2) and isinstance(opened.registered, masknmf.GradientRegistrationArray)
+    assert opened.shifts.shape == (FRAMES, 2) and isinstance(opened.registered, fastophys.GradientRegistrationArray)
     assert opened.results.raw_residual_array.shape == (FRAMES, HEIGHT, WIDTH) and opened.skipped == []
     assert opened.results.temporal_demixed_raw is opened.results.temporal_demixed
     assert opened.results.raw_residual_correlation_image is None
@@ -463,7 +463,7 @@ class RecordingViewer:
 def test_view_computes_the_residual_correlation_image_only_with_raw_correlation(tmp_path, miniali, monkeypatch, flag, computed):
     import fastplotlib as fpl
 
-    monkeypatch.setattr(masknmf, "SingleSessionDemixingVis", RecordingViewer)
+    monkeypatch.setattr(fastophys, "SingleSessionDemixingVis", RecordingViewer)
     monkeypatch.setattr(fpl.loop, "run", lambda: None)
     cli.main(["view", str(miniali), "--raw", str(tmp_path / "recording"), "--device", "cpu", *flag])
     image = RecordingViewer.results.global_residual_correlation_image
@@ -474,7 +474,7 @@ def test_view_lists_a_miniali_file_and_the_launcher_opens_it(tmp_path, miniali, 
     cli.main(["view", str(miniali), "--list"])
     assert "miniali: 2 cells, 40 frames" in capsys.readouterr().out
 
-    from masknmf import launcher
+    from fastophys import launcher
 
     window = launcher.Launcher()
     window.page = "open"
@@ -538,7 +538,7 @@ def test_view_lists_a_giant_run_and_the_launcher_opens_it(giant_run, capsys):
     cli.main(["view", str(giant_run), "--list"])
     assert "GIAnT (subcell): 2 sources, 40 frames, trial_001" in capsys.readouterr().out
 
-    from masknmf import launcher
+    from fastophys import launcher
 
     window = launcher.Launcher()
     window.page = "open"
@@ -693,7 +693,7 @@ def test_view_lists_an_ali_file_and_opens_it_with_its_movie(ali, monkeypatch, ca
 
     cli.main(["view", str(ali["path"]), "--list"])
     assert "ali: 2 clusters, the first 40 frames, 3 spikes" in capsys.readouterr().out
-    monkeypatch.setattr(masknmf, "SingleSessionDemixingVis", RecordingViewer)
+    monkeypatch.setattr(fastophys, "SingleSessionDemixingVis", RecordingViewer)
     monkeypatch.setattr(fpl.loop, "run", lambda: None)
     cli.main(["view", str(ali["path"]), "--raw", str(ali["recording"]), "--device", "cpu"])
     assert isinstance(RecordingViewer.results, ALIResults)

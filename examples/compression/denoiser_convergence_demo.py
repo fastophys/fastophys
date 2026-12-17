@@ -8,6 +8,6 @@ Drag the yellow box onto a cell, press Start and watch the denoised trace settle
 
 # run_example = false
 
-from masknmf.visualization.imgui import denoiser_convergence
+from fastophys.visualization.imgui import denoiser_convergence
 
 denoiser_convergence.run(movie=denoiser_convergence.simulate_movie())

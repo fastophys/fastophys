@@ -8,9 +8,9 @@ import inspect
 
 import pytest
 
-from masknmf.pipelines import scraper
-from masknmf.pipelines._base import BasePipeline
-from masknmf.visualization.imgui import param_hints
+from fastophys.pipelines import scraper
+from fastophys.pipelines._base import BasePipeline
+from fastophys.visualization.imgui import param_hints
 
 SLUGS = sorted(scraper.pipeline_registry())
 

@@ -6,8 +6,8 @@ import h5py
 import numpy as np
 import torch
 
-from masknmf.io import drop_group
-from masknmf.utils._serialization import load_dict, save_dict
+from fastophys.io import drop_group
+from fastophys.utils._serialization import load_dict, save_dict
 
 
 def big_array(seed: int) -> np.ndarray:

@@ -1,4 +1,4 @@
-"""masknmf's lazy packages load each name on first use and stay the objects their eager imports gave."""
+"""fastophys's lazy packages load each name on first use and stay the objects their eager imports gave."""
 
 import ast
 import importlib
@@ -9,18 +9,18 @@ from pathlib import Path
 
 import pytest
 
-import masknmf
+import fastophys
 
-# the subpackages masknmf/__init__.py star-imported before its names became lazy
+# the subpackages fastophys/__init__.py star-imported before its names became lazy
 STAR_IMPORTED = [
-    "masknmf.arrays",
-    "masknmf.compression",
-    "masknmf.motion_correction",
-    "masknmf.demixing",
-    "masknmf.visualization",
-    "masknmf.diagnostics",
-    "masknmf.pipelines",
-    "masknmf.pipelines.configs",
+    "fastophys.arrays",
+    "fastophys.compression",
+    "fastophys.motion_correction",
+    "fastophys.demixing",
+    "fastophys.visualization",
+    "fastophys.diagnostics",
+    "fastophys.pipelines",
+    "fastophys.pipelines.configs",
 ]
 SUBMODULES = [
     "arrays",
@@ -36,7 +36,7 @@ SUBMODULES = [
 ]
 
 
-LAZY_SUBPACKAGES = ["masknmf.compression", "masknmf.pipelines", "masknmf.visualization"]
+LAZY_SUBPACKAGES = ["fastophys.compression", "fastophys.pipelines", "fastophys.visualization"]
 
 
 def read_stub(name_package: str) -> tuple[list[str], dict[str, str]]:
@@ -71,24 +71,24 @@ def test_names_are_the_star_exports_of_each_subpackage():
     expected = {"__version__", "version_info", "display", *SUBMODULES}
     for name_module in STAR_IMPORTED:
         expected |= set(importlib.import_module(name_module).__all__)
-    assert set(masknmf.__all__) == expected
-    assert set(dir(masknmf)) >= expected
+    assert set(fastophys.__all__) == expected
+    assert set(dir(fastophys)) >= expected
 
 
 @pytest.mark.parametrize("name_module", STAR_IMPORTED)
 def test_each_name_is_the_object_its_subpackage_holds(name_module):
     module = importlib.import_module(name_module)
     for name in module.__all__:
-        assert getattr(masknmf, name) is getattr(module, name), name
+        assert getattr(fastophys, name) is getattr(module, name), name
 
 
 def test_submodules_and_display_resolve():
     for name in SUBMODULES:
-        assert getattr(masknmf, name) is importlib.import_module(f"masknmf.{name}")
-    assert masknmf.display is importlib.import_module("masknmf.utils.display").display
+        assert getattr(fastophys, name) is importlib.import_module(f"fastophys.{name}")
+    assert fastophys.display is importlib.import_module("fastophys.utils.display").display
 
 
-@pytest.mark.parametrize("name_package", ["masknmf", *LAZY_SUBPACKAGES])
+@pytest.mark.parametrize("name_package", ["fastophys", *LAZY_SUBPACKAGES])
 def test_no_lazy_name_is_also_a_submodule(name_package):
     # NOTE: importing <package>.<name> sets that attribute to the module, which would hide a lazy name of the same spelling
     _, attributes = read_stub(name_package=name_package)
@@ -114,38 +114,38 @@ def test_each_name_of_a_lazy_subpackage_resolves(name_package):
 
 
 def test_a_submodule_resolves_without_being_imported_first():
-    out = run_python("import masknmf.compression\nprint(masknmf.compression.denoising.__name__)")
-    assert out.strip() == "masknmf.compression.denoising"
+    out = run_python("import fastophys.compression\nprint(fastophys.compression.denoising.__name__)")
+    assert out.strip() == "fastophys.compression.denoising"
 
 
 def test_a_name_reached_after_its_submodule_is_imported_directly():
     out = run_python(
-        "from masknmf.demixing.demixing_results import DemixingResults\n"
-        "import masknmf\n"
-        "print(masknmf.DemixingResults is DemixingResults)"
+        "from fastophys.demixing.demixing_results import DemixingResults\n"
+        "import fastophys\n"
+        "print(fastophys.DemixingResults is DemixingResults)"
     )
     assert out.strip() == "True"
 
 
 def test_unknown_names_raise_attribute_error():
     with pytest.raises(AttributeError):
-        masknmf.NotAMasknmfName
+        fastophys.NotAFastOphysLibName
 
 
-def test_importing_masknmf_loads_no_heavy_dependency():
+def test_importing_fastophys_loads_no_heavy_dependency():
     out = run_python(
         "import sys\n"
-        "import masknmf\n"
+        "import fastophys\n"
         "heavy = ['numpy', 'torch', 'h5py', 'fastplotlib', 'pytorch_lightning', 'roicat', 'cvxpy']\n"
         "print([name for name in heavy if name in sys.modules])"
     )
     assert out.strip() == "[]"
 
 
-def test_masknmf_help_imports_no_heavy_dependency():
+def test_fastophys_help_imports_no_heavy_dependency():
     out = run_python(
         "import contextlib, io, sys\n"
-        "from masknmf import cli\n"
+        "from fastophys import cli\n"
         "with contextlib.suppress(SystemExit), contextlib.redirect_stdout(io.StringIO()):\n"
         "    cli.main(['--help'])\n"
         "print([name for name in ['torch', 'h5py', 'fastplotlib', 'pytorch_lightning', 'roicat'] if name in sys.modules])"
@@ -153,7 +153,7 @@ def test_masknmf_help_imports_no_heavy_dependency():
     assert out.strip() == "[]"
 
 
-@pytest.mark.parametrize("name_module", ["masknmf.io", "masknmf.visualization.demixing_vis", "masknmf.demixing._adapters"])
+@pytest.mark.parametrize("name_module", ["fastophys.io", "fastophys.visualization.demixing_vis", "fastophys.demixing._adapters"])
 def test_opening_results_imports_no_training_or_tracking_stack(name_module):
     out = run_python(
         "import sys\n"

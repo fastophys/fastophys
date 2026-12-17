@@ -2,13 +2,13 @@
 PMD Compression
 ===============
 
-Simple PMD compression, the hello world of masknmf
+Simple PMD compression, the hello world of fastophys
 """
 
 # test_example = true
 # sphinx_gallery_pygfx_docs = 'animate 10s 30fps'
 
-import masknmf
+import fastophys
 import torch
 import fastplotlib as fpl
 from urllib.request import urlretrieve
@@ -26,14 +26,14 @@ data = tifffile.imread("./demo.tif")
 block_sizes = [32, 32]
 max_components = 20
 
-# it's recommended to use masknmf on a machine with a GPU
+# it's recommended to use fastophys on a machine with a GPU
 # device = "cuda" if torch.cuda.is_available() else "cpu"
 device = "cpu"
 # number of frames used to estimate the spatial basis in PMD
 num_frames_for_spatial_fit = data.shape[0]
 
 # perform PMD
-pmd_result = masknmf.compression.pmd_decomposition(
+pmd_result = fastophys.compression.pmd_decomposition(
     data,
     block_sizes,
     num_frames_for_spatial_fit,
@@ -43,7 +43,7 @@ pmd_result = masknmf.compression.pmd_decomposition(
 )
 
 # get the residual
-pmd_residual = masknmf.CompressionResidualArray(data, pmd_result)
+pmd_residual = fastophys.CompressionResidualArray(data, pmd_result)
 
 # view the movies, note that all these array are LAZY evaluated, allowing you to view extremely large datasets!
 iw = fpl.ImageWidget(

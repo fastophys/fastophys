@@ -12,9 +12,9 @@ import numpy as np
 import pytest
 import torch
 
-import masknmf
-from masknmf.pipelines import scraper
-from masknmf.pipelines._base import BasePipeline
+import fastophys
+from fastophys.pipelines import scraper
+from fastophys.pipelines._base import BasePipeline
 
 SLUGS = sorted(scraper.pipeline_registry())
 
@@ -46,7 +46,7 @@ def shifted_blob(num_frames: int = 40) -> np.ndarray:
 
 
 def close_log(pipeline: BasePipeline) -> None:
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
 
 
@@ -75,17 +75,17 @@ def test_a_given_config_is_kept_and_output_folder_is_resolved(slug, tmp_path):
 def test_log_level_sets_the_logger_and_a_run_folder_gets_a_log_beside_its_config(slug, tmp_path):
     cls = scraper.pipeline_registry()[slug]
     pipeline = cls(output_folder=str(tmp_path), log_level="debug")
-    assert logging.getLogger("masknmf").level == logging.DEBUG
+    assert logging.getLogger("fastophys").level == logging.DEBUG
     folder = pipeline.create_run_folder()
     assert json.loads((folder / "config.json").read_text())["configs"]["log_level"] == "debug"
-    logging.getLogger("masknmf").debug("a debug line")
+    logging.getLogger("fastophys").debug("a debug line")
     text = (folder / f"{folder.name}.log").read_text()
-    assert masknmf.__version__ in text and cls.__name__ in text
+    assert fastophys.__version__ in text and cls.__name__ in text
     assert "DEBUG" in text and "a debug line" in text
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
     cls()
-    assert logging.getLogger("masknmf").level == logging.INFO
+    assert logging.getLogger("fastophys").level == logging.INFO
 
 
 def test_step_logs_its_start_and_how_long_it_took_or_that_it_failed(tmp_path):
@@ -98,10 +98,10 @@ def test_step_logs_its_start_and_how_long_it_took_or_that_it_failed(tmp_path):
         with pipeline.step("a broken step"):
             raise RuntimeError("broken")
     text = (folder / f"{folder.name}.log").read_text()
-    assert "INFO masknmf.pipelines._base: starting a quick step ----" in text
+    assert "INFO fastophys.pipelines._base: starting a quick step ----" in text
     assert "a quick step done in 0:00:00" in text
-    assert "ERROR masknmf.pipelines._base: a broken step failed after 0:00:00" in text
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    assert "ERROR fastophys.pipelines._base: a broken step failed after 0:00:00" in text
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
 
 
@@ -110,8 +110,8 @@ def test_a_resumed_run_copies_what_it_reuses_into_a_new_folder_and_keeps_the_ear
     earlier_folder = tmp_path / "earlier"
     earlier_folder.mkdir()
     with h5py.File(earlier_folder / "results.hdf5", "w") as file:
-        for name in ("RigidMotionCorrector", "RigidRegistrationArray", masknmf.CompressionArray.__name__,
-                     masknmf.DemixingResults.__name__):
+        for name in ("RigidMotionCorrector", "RigidRegistrationArray", fastophys.CompressionArray.__name__,
+                     fastophys.DemixingResults.__name__):
             file.create_group(name)
         file["RigidRegistrationArray"]["shifts"] = np.zeros((3, 2))
     earlier = {"inputs": {"data": {"path": "C:/movies/movie.tif", "name": "movie.tif"}},
@@ -126,13 +126,13 @@ def test_a_resumed_run_copies_what_it_reuses_into_a_new_folder_and_keeps_the_ear
     assert resume == (earlier_folder / "results.hdf5").resolve() and base == tmp_path.resolve()
     results_path = pipeline.results_path(base)
     stored = pipeline.resume(resume, results_path, reuse_compression=True)
-    assert stored is masknmf.RigidRegistrationArray
+    assert stored is fastophys.RigidRegistrationArray
     folder = pipeline.run_folder
     assert folder.parent == tmp_path.resolve() and folder != earlier_folder
     with h5py.File(results_path) as file:
-        assert set(file) == {"RigidMotionCorrector", "RigidRegistrationArray", masknmf.CompressionArray.__name__}
+        assert set(file) == {"RigidMotionCorrector", "RigidRegistrationArray", fastophys.CompressionArray.__name__}
     with h5py.File(earlier_folder / "results.hdf5") as file:
-        assert masknmf.DemixingResults.__name__ in file
+        assert fastophys.DemixingResults.__name__ in file
     written = json.loads((folder / "config.json").read_text())
     assert written["inputs"] == earlier["inputs"]
     assert written["configs"]["compress_config"] == "*" and written["configs"]["frame_batch_size"] == 300
@@ -157,28 +157,28 @@ class StubResults:
 
     def export(self, path):
         with h5py.File(path, "a") as file:
-            file.create_group(masknmf.DemixingResults.__name__)
+            file.create_group(fastophys.DemixingResults.__name__)
 
 
 def test_a_curated_file_keeps_every_group_the_curated_results_do_not_write(tmp_path):
-    names = {"RigidMotionCorrector", "RigidRegistrationArray", masknmf.CompressionArray.__name__,
-             masknmf.DemixingResults.__name__, "OphysArray", "global", "cross_channel_mask"}
+    names = {"RigidMotionCorrector", "RigidRegistrationArray", fastophys.CompressionArray.__name__,
+             fastophys.DemixingResults.__name__, "OphysArray", "global", "cross_channel_mask"}
     with h5py.File(tmp_path / "results.hdf5", "w") as file:
         for name in names:
             file.create_group(name)
-        file[masknmf.CompressionArray.__name__]["temporal_compressed"] = np.arange(6.0).reshape(2, 3)
-    curated = masknmf.demixing.write_curated(str(tmp_path / "results.hdf5"), StubResults(), drop=[0])
+        file[fastophys.CompressionArray.__name__]["temporal_compressed"] = np.arange(6.0).reshape(2, 3)
+    curated = fastophys.demixing.write_curated(str(tmp_path / "results.hdf5"), StubResults(), drop=[0])
     with h5py.File(curated) as file:
         assert set(file) == names
-        assert np.array_equal(file[masknmf.CompressionArray.__name__]["temporal_compressed"][()], np.arange(6.0).reshape(2, 3))
+        assert np.array_equal(file[fastophys.CompressionArray.__name__]["temporal_compressed"][()], np.arange(6.0).reshape(2, 3))
     pipeline = scraper.pipeline_registry()[SLUGS[0]](output_folder=str(tmp_path))
     assert pipeline.resume_source(curated, reuse_compression=True)[0] == Path(curated).resolve()
 
 
 def test_a_curated_file_describes_the_signals_removed_and_the_groups_merged(tmp_path):
     with h5py.File(tmp_path / "results.hdf5", "w") as file:
-        file.create_group(masknmf.DemixingResults.__name__)
-    curated = masknmf.demixing.write_curated(str(tmp_path / "results.hdf5"), StubResults(), drop=[4], merges=[[0, 2], [5, 6, 9]])
+        file.create_group(fastophys.DemixingResults.__name__)
+    curated = fastophys.demixing.write_curated(str(tmp_path / "results.hdf5"), StubResults(), drop=[4], merges=[[0, 2], [5, 6, 9]])
     with h5py.File(curated) as file:
         assert file.attrs["description"] == (
             "Demixing results after curation: 1 signal(s) removed, 2 group(s) of signals merged (0 + 2; 5 + 6 + 9) "
@@ -188,13 +188,13 @@ def test_a_curated_file_describes_the_signals_removed_and_the_groups_merged(tmp_
 
 def test_a_run_and_its_curated_file_store_the_compression_once(tmp_path, monkeypatch):
     # the test movie's arrays are smaller than the size save_dict links
-    monkeypatch.setattr("masknmf.utils._serialization.NUM_BYTES_MIN_LINKED", 2**10)
-    pipeline = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), device="cpu")
+    monkeypatch.setattr("fastophys.utils._serialization.NUM_BYTES_MIN_LINKED", 2**10)
+    pipeline = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), device="cpu")
     path = pipeline.run(cells_movie(), frame_rate=30) / "results.hdf5"
-    curated = masknmf.demixing.write_curated(str(path), masknmf.DemixingResults.from_hdf5(path))
+    curated = fastophys.demixing.write_curated(str(path), fastophys.DemixingResults.from_hdf5(path))
     for filepath in (path, curated):
         with h5py.File(filepath, "r") as file:
-            compression, demixing = file[masknmf.CompressionArray.__name__], file[masknmf.DemixingResults.__name__]
+            compression, demixing = file[fastophys.CompressionArray.__name__], file[fastophys.DemixingResults.__name__]
             for name in ("temporal_compressed", "spatial_compressed/indices", "spatial_compressed/values"):
                 assert demixing[name] == compression[name], f"{filepath}: {name} is stored twice"
     close_log(pipeline)
@@ -220,7 +220,7 @@ def test_finish_records_when_the_run_ended_and_how(tmp_path):
     run = json.loads((folder / "config.json").read_text())["run"]
     assert run["status"] == "failed" and run["finished"] >= run["started"] and run["seconds"] >= 0
     assert run["command"] is None and run["device"] == str(pipeline.torch_device)
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
 
 
@@ -233,7 +233,7 @@ def test_a_long_step_logs_that_it_is_still_running(tmp_path):
         time.sleep(0.2)
     text = (folder / f"{folder.name}.log").read_text()
     assert "a slow step still running after 0:00:00" in text
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
 
 
@@ -246,13 +246,13 @@ def test_a_step_records_its_peak_cuda_memory_only_on_a_cuda_device(tmp_path):
             pass
         timing = json.loads((folder / "config.json").read_text())["timings"]["a step"]
         assert ("peak_cuda_gb" in timing) == str(pipeline.torch_device).startswith("cuda")
-        logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+        logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
         pipeline.log_handler.close()
 
 
 def test_stop_after_registration_writes_the_shifts_and_resume_applies_them(tmp_path):
     movie = shifted_blob()
-    pipeline = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), device="cpu")
+    pipeline = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), device="cpu")
     folder = pipeline.run(movie, frame_rate=30, stop_after="registration")
     with h5py.File(folder / "results.hdf5") as file:
         assert set(file) == {"OphysArray", "RigidMotionCorrector", "RigidRegistrationArray"}
@@ -273,7 +273,7 @@ def test_one_photon_saves_its_gradient_registration_and_applies_it_on_resume(tmp
     # its template is the mean of the first 300 frames
     movie = shifted_blob(num_frames=320)
     active = np.ones(movie.shape[0], dtype=bool)
-    pipeline = masknmf.OnePhotonCulturePipeline(output_folder=str(tmp_path), device="cpu")
+    pipeline = fastophys.OnePhotonCulturePipeline(output_folder=str(tmp_path), device="cpu")
     folder = pipeline.run(movie, frame_rate=30, indicator_polarity="positive", active_frames=active, stop_after="registration")
     with h5py.File(folder / "results.hdf5") as file:
         assert set(file) == {"GradientMotionCorrector", "GradientRegistrationArray", "OphysArray"}
@@ -300,22 +300,22 @@ def test_a_resumed_run_without_a_movie_reads_the_one_its_config_records_and_skip
     with h5py.File(filepath_movie, "w") as file:
         file["mov"] = cells_movie()
 
-    pipeline = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path / "runs"), device="cpu")
+    pipeline = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path / "runs"), device="cpu")
     pipeline.inputs = {"data": {"path": str(filepath_movie), "dataset": "mov"}}
-    first = pipeline.run(masknmf.io.load_movie(filepath_movie, "mov"), frame_rate=30)
-    raw_first = masknmf.DemixingResults.from_hdf5(first / "results.hdf5").temporal_demixed_raw
+    first = pipeline.run(fastophys.io.load_movie(filepath_movie, "mov"), frame_rate=30)
+    raw_first = fastophys.DemixingResults.from_hdf5(first / "results.hdf5").temporal_demixed_raw
     close_log(pipeline)
 
-    resumed = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path / "runs"), compress_config="skip", device="cpu")
+    resumed = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path / "runs"), compress_config="skip", device="cpu")
     with_movie = resumed.run(None, frame_rate=30, resume=first / "results.hdf5", compute_raw_correlation=True)
-    results = masknmf.DemixingResults.from_hdf5(with_movie / "results.hdf5")
+    results = fastophys.DemixingResults.from_hdf5(with_movie / "results.hdf5")
     assert results.temporal_demixed_raw is not None and results.temporal_demixed_raw.shape[0] == raw_first.shape[0]
     assert results.raw_residual_correlation_image is not None
     close_log(resumed)
 
     filepath_movie.unlink()
     without_movie = resumed.run(None, frame_rate=30, resume=first / "results.hdf5", compute_raw_correlation=True)
-    results = masknmf.DemixingResults.from_hdf5(without_movie / "results.hdf5")
+    results = fastophys.DemixingResults.from_hdf5(without_movie / "results.hdf5")
     assert results.temporal_demixed_raw is None and results.raw_residual_correlation_image is None
     close_log(resumed)
 
@@ -326,14 +326,14 @@ def test_compute_raw_correlation_stores_the_raw_residuals_image_computed_without
     good_frames[50:80] = False
     corrupted = movie.copy()
     corrupted[50:80] += 2000
-    pipeline = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), device="cpu")
+    pipeline = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), device="cpu")
 
-    plain = masknmf.DemixingResults.from_hdf5(pipeline.run(movie, frame_rate=30) / "results.hdf5")
+    plain = fastophys.DemixingResults.from_hdf5(pipeline.run(movie, frame_rate=30) / "results.hdf5")
     assert plain.raw_residual_correlation_image is None
 
     folder = pipeline.run(corrupted, frame_rate=30, good_frames=good_frames, compute_raw_correlation=True)
     assert json.loads((folder / "config.json").read_text())["configs"]["compute_raw_correlation"] is True
-    results = masknmf.DemixingResults.from_hdf5(folder / "results.hdf5")
+    results = fastophys.DemixingResults.from_hdf5(folder / "results.hdf5")
     image = results.raw_residual_correlation_image
     assert image.shape == movie.shape[1:] and torch.isfinite(image).all() and image.abs().max() <= 1
 
@@ -352,10 +352,10 @@ def test_every_demixing_pipeline_takes_compute_raw_correlation_as_an_off_by_defa
 
 def test_stop_after_refuses_runs_with_nothing_to_write(tmp_path):
     movie = np.zeros((4, 16, 16), dtype=np.float32)
-    skipped = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), motion_correct_config="skip")
+    skipped = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), motion_correct_config="skip")
     with pytest.raises(ValueError):
         skipped.run(movie, frame_rate=30, stop_after="registration")
-    resumed = masknmf.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), compress_config="skip")
+    resumed = fastophys.TwoPhotonCalciumPipeline(output_folder=str(tmp_path), compress_config="skip")
     with pytest.raises(ValueError):
         resumed.run(None, frame_rate=30, stop_after="compression")
     assert list(tmp_path.iterdir()) == []
@@ -366,7 +366,7 @@ def test_from_config_builds_the_pipeline_a_config_json_describes(slug, tmp_path)
     cls = scraper.pipeline_registry()[slug]
     pipeline = cls(output_folder=str(tmp_path), frame_batch_size=123, device="cpu")
     folder = pipeline.create_run_folder()
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
     rebuilt = cls.from_config(folder / "config.json", device="auto")
     assert rebuilt.frame_batch_size == 123 and rebuilt.device == "auto"
@@ -379,19 +379,19 @@ def test_from_config_builds_the_pipeline_a_config_json_describes(slug, tmp_path)
 
 def test_a_curated_file_records_the_nmf_config_its_pass_ran_with(tmp_path):
     with h5py.File(tmp_path / "results.hdf5", "w") as file:
-        file.create_group(masknmf.DemixingResults.__name__)
-    config = masknmf.NMFConfig(min_brightness=0.5, detrender=masknmf.compression.preprocessing.MaximinSplineDetrend(num_frames=100, num_knots=4, window=10, sigma=2.0, device="cpu"))
-    curated = masknmf.demixing.write_curated(str(tmp_path / "results.hdf5"), StubResults(), drop=[0], nmf_config=config)
-    recorded = masknmf.io.read_nmf_config(curated)
+        file.create_group(fastophys.DemixingResults.__name__)
+    config = fastophys.NMFConfig(min_brightness=0.5, detrender=fastophys.compression.preprocessing.MaximinSplineDetrend(num_frames=100, num_knots=4, window=10, sigma=2.0, device="cpu"))
+    curated = fastophys.demixing.write_curated(str(tmp_path / "results.hdf5"), StubResults(), drop=[0], nmf_config=config)
+    recorded = fastophys.io.read_nmf_config(curated)
     assert recorded["min_brightness"] == 0.5
     assert recorded["detrender"] == "*"
-    restored = scraper.config_from_json(value=recorded, annotation=masknmf.NMFConfig)
+    restored = scraper.config_from_json(value=recorded, annotation=fastophys.NMFConfig)
     assert restored == dataclasses.replace(config, detrender=None)
-    assert masknmf.io.read_nmf_config(tmp_path / "results.hdf5") is None
+    assert fastophys.io.read_nmf_config(tmp_path / "results.hdf5") is None
 
 
 def test_cell_radius_sets_the_ring_radius_and_only_raises_the_background_downsampling_factor(tmp_path):
-    from masknmf.pipelines.twophoton_calcium import TwoPhotonCalciumPipeline
+    from fastophys.pipelines.twophoton_calcium import TwoPhotonCalciumPipeline
 
     pipeline = TwoPhotonCalciumPipeline(output_folder=tmp_path)
     assert pipeline.configs_given == set()
@@ -417,8 +417,8 @@ def test_cell_radius_sets_the_ring_radius_and_only_raises_the_background_downsam
 
 
 def test_an_init_argument_that_is_also_a_settable_property_gets_one_flag(capsys):
-    from masknmf import cli
-    from masknmf.pipelines.twophoton_calcium import TwoPhotonCalciumPipeline
+    from fastophys import cli
+    from fastophys.pipelines.twophoton_calcium import TwoPhotonCalciumPipeline
 
     class MemoryPipeline(TwoPhotonCalciumPipeline):
         def __init__(self, memory_gb: float | None = None, **kwargs):

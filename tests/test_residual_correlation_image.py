@@ -4,10 +4,10 @@ import numpy as np
 import pytest
 import torch
 
-from masknmf.demixing._base_results import BaseResults
-from masknmf.demixing.local_correlation import local_correlation_image
-from masknmf.demixing.signal_demixer import get_local_correlation_structure
-from masknmf.io import OpenedResults
+from fastophys.demixing._base_results import BaseResults
+from fastophys.demixing.local_correlation import local_correlation_image
+from fastophys.demixing.signal_demixer import get_local_correlation_structure
+from fastophys.io import OpenedResults
 from test_adapter_sources import FRAMES, HEIGHT, WIDTH, write_caiman_file, write_suite2p_plane
 
 MAD_THRESHOLD = 1

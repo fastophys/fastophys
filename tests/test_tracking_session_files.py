@@ -8,8 +8,8 @@ import pytest
 import scipy.sparse
 
 pytest.importorskip("roicat")
-import masknmf
-from masknmf.multisession import RoicatTrackingResults
+import fastophys
+from fastophys.multisession import RoicatTrackingResults
 
 
 @pytest.fixture
@@ -31,7 +31,7 @@ def tracked(tmp_path):
 
 
 def test_a_manifest_opens_exactly_the_files_it_names_and_refuses_others(tracked, tmp_path, capsys):
-    from masknmf import cli
+    from fastophys import cli
 
     run, files = tracked
     cli.main(["view", str(run.parent), "--list"])
@@ -44,7 +44,7 @@ def test_a_manifest_opens_exactly_the_files_it_names_and_refuses_others(tracked,
 
 
 def test_an_old_folder_takes_its_files_in_the_order_given(tracked, tmp_path, capsys):
-    from masknmf import cli
+    from fastophys import cli
 
     run, files = tracked
     run.with_name(f"{run.name}-manifest.json").unlink()
@@ -69,7 +69,7 @@ def test_demixing_results_are_not_replaced_in_place(tmp_path):
         f.create_group("DemixingResults")
         f.create_group("global/DemixingResults")
     # export raises before it reads the instance, so an empty one is enough
-    results = masknmf.DemixingResults.__new__(masknmf.DemixingResults)
+    results = fastophys.DemixingResults.__new__(fastophys.DemixingResults)
     with pytest.raises(FileExistsError, match="already holds DemixingResults"):
         results.export(path)
     with pytest.raises(FileExistsError, match="already holds global/DemixingResults"):

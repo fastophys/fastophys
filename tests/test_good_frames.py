@@ -5,14 +5,14 @@ import numpy as np
 import pytest
 import torch
 
-from masknmf.arrays import OphysArray
-from masknmf.compression import CompressionArray
-from masknmf.io import OpenedResults, read_good_frames
-from masknmf.motion_correction.gradient_strategy import GradientRegistrationArray
-from masknmf.motion_correction.piecewise_rigid_strategy import PiecewiseRigidRegistrationArray
-from masknmf.motion_correction.rigid_strategy import RigidMotionCorrector, RigidRegistrationArray
-from masknmf.pipelines import TwoPhotonCalciumPipeline, WidefieldSinglechannelPipeline
-from masknmf.pipelines.subcellular import GlutamateCalciumSpinePipeline
+from fastophys.arrays import OphysArray
+from fastophys.compression import CompressionArray
+from fastophys.io import OpenedResults, read_good_frames
+from fastophys.motion_correction.gradient_strategy import GradientRegistrationArray
+from fastophys.motion_correction.piecewise_rigid_strategy import PiecewiseRigidRegistrationArray
+from fastophys.motion_correction.rigid_strategy import RigidMotionCorrector, RigidRegistrationArray
+from fastophys.pipelines import TwoPhotonCalciumPipeline, WidefieldSinglechannelPipeline
+from fastophys.pipelines.subcellular import GlutamateCalciumSpinePipeline
 
 SHAPE = (30, 32, 40)
 

@@ -7,7 +7,7 @@ from imgui_bundle import imgui
 from rendercanvas.offscreen import RenderCanvas
 from wgpu.utils.imgui import ImguiRenderer
 
-from masknmf.visualization.imgui.clipboard import connect_clipboard
+from fastophys.visualization.imgui.clipboard import connect_clipboard
 
 
 class TextField:

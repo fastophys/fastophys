@@ -1,8 +1,8 @@
 import os
 import sys
 import sys
-import masknmf
-from masknmf import display
+import fastophys
+from fastophys import display
 import tifffile
 import torch
 import numpy as np
@@ -97,7 +97,7 @@ def compress_and_denoise(hdf5_file_path: str | Path | None,
                          noise_variance_quantile: float,
                          out_path: str | Path) -> None:
     if hdf5_file_path is not None:
-        my_data = masknmf.RegistrationArray.from_hdf5(hdf5_file_path)
+        my_data = fastophys.RegistrationArray.from_hdf5(hdf5_file_path)
     elif bin_file_path is not None and ops_file_path is not None:
         my_data = load_bin_file(ops_file_path, bin_file_path)
     else:
@@ -109,7 +109,7 @@ def compress_and_denoise(hdf5_file_path: str | Path | None,
 
     block_sizes = [block_size_dim1, block_size_dim2]
 
-    compress_strat = masknmf.CompressDenoiseStrategy(my_data,
+    compress_strat = fastophys.CompressDenoiseStrategy(my_data,
                                                      block_sizes=block_sizes,
                                                      max_components=max_components,
                                                      max_consecutive_failures=max_consecutive_failures,
