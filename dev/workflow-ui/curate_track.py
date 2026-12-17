@@ -10,14 +10,14 @@ import os
 import fastplotlib as fpl
 import h5py
 
-import masknmf
-from masknmf.demixing import latest_results
-from masknmf.demixing.labels import SIDECAR_SUFFIX
-from masknmf.multisession import RoicatDataAdapter, RoicatTracker, RoicatTrackingResults
+import fastophys
+from fastophys.demixing import latest_results
+from fastophys.demixing.labels import SIDECAR_SUFFIX
+from fastophys.multisession import RoicatDataAdapter, RoicatTracker, RoicatTrackingResults
 
 import roicat
 
-ROOT = "X:/data/yu/masknmf_testing_0-2-0"
+ROOT = "X:/data/yu/fastophys_testing_0-2-0"
 DEVICE = "cuda"
 UM_PER_PIXEL = 1.2
 
@@ -25,8 +25,8 @@ UM_PER_PIXEL = 1.2
 # a draws a region that selects, r adds a drawn roi, d marks the selected signals for deletion, then Demix writes
 # results.<stamp>.curated.hdf5 beside results.hdf5; close the windows once the status line names the new file
 path = f"{ROOT}/day1/results.hdf5"
-viewer = masknmf.SingleSessionDemixingVis(
-    masknmf.DemixingResults.from_hdf5(path, device=DEVICE), device=DEVICE, results_path=path
+viewer = fastophys.SingleSessionDemixingVis(
+    fastophys.DemixingResults.from_hdf5(path, device=DEVICE), device=DEVICE, results_path=path
 )
 viewer.show()
 fpl.loop.run()
@@ -34,8 +34,8 @@ print(sorted(glob.glob(f"{ROOT}/day1/*.curated.hdf5"))[-1])
 
 # %% day2: curate
 path = f"{ROOT}/day2/results.hdf5"
-viewer = masknmf.SingleSessionDemixingVis(
-    masknmf.DemixingResults.from_hdf5(path, device=DEVICE), device=DEVICE, results_path=path
+viewer = fastophys.SingleSessionDemixingVis(
+    fastophys.DemixingResults.from_hdf5(path, device=DEVICE), device=DEVICE, results_path=path
 )
 viewer.show()
 fpl.loop.run()
@@ -60,7 +60,7 @@ tracker.params["general"]["use_GPU"] = DEVICE != "cpu"
 # dataloader workers are spawned processes that re-run this script; in-process keeps it debuggable
 tracker.params["ROInet"]["dataloader"]["numWorkers_dataloader"] = 0
 tracker.params["ROInet"]["dataloader"]["persistentWorkers_dataloader"] = False
-tracking = tracker.run_tracking(RoicatDataAdapter.from_masknmf(files, um_per_pixel=UM_PER_PIXEL))
+tracking = tracker.run_tracking(RoicatDataAdapter.from_fastophys(files, um_per_pixel=UM_PER_PIXEL))
 folder = tracking.to_roicat_dir(f"{ROOT}/tracking")
 print(tracking)
 print(folder)
@@ -76,14 +76,14 @@ except ValueError as error:
 # %% multisession viewer on the files the tracking recorded
 tracking = RoicatTrackingResults.from_roicat_dir(folder)
 assert [os.path.normcase(f) for f in tracking.session_files] == [os.path.normcase(os.path.abspath(f)) for f in files]
-viewer = masknmf.MultiSessionDemixingVis(tracking, device=DEVICE)
+viewer = fastophys.MultiSessionDemixingVis(tracking, device=DEVICE)
 viewer.show()
 fpl.loop.run()
 
 # %% curate a curated file again: Demix writes the next results.<stamp>.curated.hdf5, the stem stays results
 path = files[0]
-viewer = masknmf.SingleSessionDemixingVis(
-    masknmf.DemixingResults.from_hdf5(path, device=DEVICE), device=DEVICE, results_path=path
+viewer = fastophys.SingleSessionDemixingVis(
+    fastophys.DemixingResults.from_hdf5(path, device=DEVICE), device=DEVICE, results_path=path
 )
 viewer.show()
 fpl.loop.run()

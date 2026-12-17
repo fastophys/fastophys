@@ -19,12 +19,12 @@ import numpy as np
 import pytest
 from imgui_bundle import imgui
 
-from masknmf import cli, launcher
-from masknmf.visualization.imgui import parameters
-from masknmf.pipelines import scraper
-from masknmf.pipelines._base import BasePipeline
-from masknmf.pipelines.configs.demixing_configs import NMFConfig
-from masknmf.visualization.pixel_mask import PixelMaskEditor
+from fastophys import cli, launcher
+from fastophys.visualization.imgui import parameters
+from fastophys.pipelines import scraper
+from fastophys.pipelines._base import BasePipeline
+from fastophys.pipelines.configs.demixing_configs import NMFConfig
+from fastophys.visualization.pixel_mask import PixelMaskEditor
 
 SLUGS = sorted(scraper.pipeline_registry())
 
@@ -105,7 +105,7 @@ def render_frames(window: launcher.Launcher, frames: int = 4) -> None:
     params.platform_backend_type = hello_imgui.PlatformBackendType.null
     params.renderer_backend_type = hello_imgui.RendererBackendType.null
     params.ini_folder_type = hello_imgui.IniFolderType.temp_folder
-    params.ini_filename = "masknmf_launcher_test.ini"
+    params.ini_filename = "fastophys_launcher_test.ini"
     params.callbacks.post_init = enable_textures
     params.callbacks.show_gui = gui
     hello_imgui.run(params)
@@ -274,7 +274,7 @@ def test_load_run_fills_the_window_from_a_runs_config_json(tmp_path):
     folder = pipeline.create_run_folder()
     pipeline.inputs = {"data": {"path": str(tmp_path / "movie.h5"), "dataset": "mov"}}
     pipeline.write_config()
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
 
     window = launcher.Launcher(slug_initial="widefield-singlechannel")
@@ -294,7 +294,7 @@ def test_load_run_fills_the_window_from_a_runs_config_json(tmp_path):
 
 
 def test_load_run_reads_a_config_json_from_before_configs_were_nested(tmp_path):
-    flat = {"masknmf_version": "0.1.0", "pipeline": "TwoPhotonCalciumPipeline", "frame_batch_size": 77,
+    flat = {"fastophys_version": "0.1.0", "pipeline": "TwoPhotonCalciumPipeline", "frame_batch_size": 77,
             "compress_config": {"kind": "compress", "max_components": 9}, "output_folder": str(tmp_path)}
     (tmp_path / "config.json").write_text(json.dumps(flat))
     window = launcher.Launcher(slug_initial="widefield-singlechannel")
@@ -308,7 +308,7 @@ def test_start_from_a_loaded_runs_compression_resumes_it_and_back_to_the_movie_r
     cls = scraper.pipeline_registry()["two-photon-calcium"]
     pipeline = cls(output_folder=str(tmp_path), device="cpu")
     folder = pipeline.create_run_folder()
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
     with h5py.File(folder / "results.hdf5", "w") as file:
         for name in ("RigidMotionCorrector", "RigidRegistrationArray", "CompressionArray"):
@@ -335,7 +335,7 @@ def test_the_raw_movie_field_fills_with_the_movie_named_after_the_results_file(t
     folder = pipeline.create_run_folder()
     pipeline.inputs = {f"{channel}_channel": {"path": str(tmp_path / f"{channel}.tif")} for channel in ("glutamate", "calcium")}
     pipeline.write_config()
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
     for channel in ("glutamate", "calcium"):
         (folder / f"results.{channel}.hdf5").touch()

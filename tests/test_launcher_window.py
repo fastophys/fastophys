@@ -12,8 +12,8 @@ from imgui_bundle import imgui
 import pytest
 from rendercanvas.offscreen import RenderCanvas
 
-from masknmf import launcher
-from masknmf.visualization.imgui import scale
+from fastophys import launcher
+from fastophys.visualization.imgui import scale
 
 
 class Loop:

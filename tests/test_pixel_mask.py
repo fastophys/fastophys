@@ -5,7 +5,7 @@ The pixel mask functions on a synthetic field of view with a dark vessel.
 import numpy as np
 import pytest
 
-from masknmf.visualization import pixel_mask
+from fastophys.visualization import pixel_mask
 
 
 @pytest.fixture

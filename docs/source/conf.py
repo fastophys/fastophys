@@ -12,7 +12,7 @@ os.environ["RENDERCANVAS_FORCE_OFFSCREEN"] = "1"
 
 import fastplotlib
 import pygfx
-import masknmf
+import fastophys
 from pygfx.utils.gallery_scraper import find_examples_for_gallery
 from pathlib import Path
 import sys
@@ -28,10 +28,10 @@ sys.path.insert(0, str(ROOT_DIR))
 # -- Project information -----------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
 
-project = "masknmf"
+project = "FastOphysLib"
 copyright = "2025, Amol Pasarkar"
 author = "Amol Pasarkar"
-release = masknmf.__version__
+release = fastophys.__version__
 
 # -- General configuration ---------------------------------------------------
 # https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
@@ -51,7 +51,7 @@ sphinx_gallery_conf = {
     "gallery_dirs": "_gallery",
     "notebook_extensions": {},  # remove the download notebook button
     "backreferences_dir": "_gallery/backreferences",
-    "doc_module": ("masknmf",),
+    "doc_module": ("fastophys",),
     "image_scrapers": ("pygfx",),
     "remove_config_comments": True,
     "subsection_order": ExplicitOrder(
@@ -84,13 +84,13 @@ html_theme_options = {
     "show_version_warning_banner": True,
     "check_switcher": True,
     "switcher": {
-        "json_url": "http://www.masknmf.org/_static/switcher.json",
+        "json_url": "http://www.fastophys.org/_static/switcher.json",
         "version_match": release
     },
     "icon_links": [
         {
             "name": "Github",
-            "url": "https://github.com/apasarkar/masknmf-toolbox",
+            "url": "https://github.com/apasarkar/FastOphysLib",
             "icon": "fa-brands fa-github",
         }
     ]
@@ -113,5 +113,5 @@ intersphinx_mapping = {
     "numpy": ("https://numpy.org/doc/stable", None),
     "fastplotlib": ("https://www.fastplotlib.org/", None),
     "torch": ("https://docs.pytorch.org/docs/stable/", None,)
-    # "masknmf": ("https://www.masknmf.org/", None),
+    # "fastophys": ("https://www.fastophys.org/", None),
 }

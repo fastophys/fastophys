@@ -1,30 +1,30 @@
-# masknmf command line
+# fastophys command line
 
 ## Subcommands
 
 | command | what it does |
 |---|---|
-| `masknmf` | open the launcher window: an overview, then pages that build and run a `masknmf run`, `view` or `track` command |
-| `masknmf pipelines` | list the pipelines and their config sections |
-| `masknmf params --pipeline P` | list every parameter P accepts and the value it uses by default |
-| `masknmf params --pipeline P --json` | print P's default configs as a `--config` file |
-| `masknmf run --pipeline P ...` | build P from flags and a `--config` file, and call `P.run(...)` |
-| `masknmf run --pipeline P --help` | argparse help showing only P's flags |
-| `masknmf view RESULTS.hdf5 ...` | open the viewer for the stages a results file holds |
-| `masknmf view SUITE2P_PLANE` | open the demixing viewer on a suite2p plane folder ([suite2p and caiman results](#suite2p-and-caiman-results)) |
-| `masknmf view CNMF.hdf5` | open the demixing viewer on a results file caiman's `CNMF.save` wrote |
-| `masknmf view RESULTS... --classify` | label ROIs across one or more results files or globs |
-| `masknmf train-classifier RESULTS... --out NAME` | train a ROI classifier on the saved labels |
-| `masknmf classify RESULTS... --classifier F` | classify the ROIs in results files with a trained classifier |
-| `masknmf track RESULTS... --out FOLDER` | track ROIs across sessions with ROICaT, adding a run to a tracking folder |
-| `masknmf view TRACKING_FOLDER [RESULTS...]` | open the multisession viewer on a tracking folder's newest run |
-| `masknmf view MANIFEST.json [RESULTS...]` | open the multisession viewer on the run a manifest names |
-| `masknmf --version` | print the masknmf version |
+| `fastophys` | open the launcher window: an overview, then pages that build and run a `fastophys run`, `view` or `track` command |
+| `fastophys pipelines` | list the pipelines and their config sections |
+| `fastophys params --pipeline P` | list every parameter P accepts and the value it uses by default |
+| `fastophys params --pipeline P --json` | print P's default configs as a `--config` file |
+| `fastophys run --pipeline P ...` | build P from flags and a `--config` file, and call `P.run(...)` |
+| `fastophys run --pipeline P --help` | argparse help showing only P's flags |
+| `fastophys view RESULTS.hdf5 ...` | open the viewer for the stages a results file holds |
+| `fastophys view SUITE2P_PLANE` | open the demixing viewer on a suite2p plane folder ([suite2p and caiman results](#suite2p-and-caiman-results)) |
+| `fastophys view CNMF.hdf5` | open the demixing viewer on a results file caiman's `CNMF.save` wrote |
+| `fastophys view RESULTS... --classify` | label ROIs across one or more results files or globs |
+| `fastophys train-classifier RESULTS... --out NAME` | train a ROI classifier on the saved labels |
+| `fastophys classify RESULTS... --classifier F` | classify the ROIs in results files with a trained classifier |
+| `fastophys track RESULTS... --out FOLDER` | track ROIs across sessions with ROICaT, adding a run to a tracking folder |
+| `fastophys view TRACKING_FOLDER [RESULTS...]` | open the multisession viewer on a tracking folder's newest run |
+| `fastophys view MANIFEST.json [RESULTS...]` | open the multisession viewer on the run a manifest names |
+| `fastophys --version` | print the fastophys version |
 
 ```bash
-masknmf pipelines
-masknmf params --pipeline two-photon-calcium
-masknmf run --pipeline two-photon-calcium --help
+fastophys pipelines
+fastophys params --pipeline two-photon-calcium
+fastophys run --pipeline two-photon-calcium --help
 ```
 
 Pipelines: `two-photon-calcium`, `one-photon-culture`, `glutamate-calcium-spine`, `widefield-singlechannel`.
@@ -43,13 +43,13 @@ Pipelines: `two-photon-calcium`, `one-photon-culture`, `glutamate-calcium-spine`
 | any field of any config, including each pass of a multipass config | `--config configs.json` |
 
 - Run folder goes next to the movie (inside it for a directory of tiffs), in the working directory with no movie, or under `--output-folder`
-- Config arguments left out take the pipeline's `default_configs()`, as printed by `masknmf params`
+- Config arguments left out take the pipeline's `default_configs()`, as printed by `fastophys params`
 - `--<section>-kind` naming the default kind keeps the pipeline's defaults; another kind gets that config's own defaults
-- The launcher's Parameters popup shows the same sections, one column per stage. The column comes from the module defining the section's configs (`motion_correction_configs`, `compression_configs`, `demixing_configs`; any other module lands in an Other column). Labels, tooltips and the Advanced and Stable folds come from `masknmf/visualization/imgui/param_hints.py`, keyed by config class, so a new pipeline reusing existing configs needs no GUI code
+- The launcher's Parameters popup shows the same sections, one column per stage. The column comes from the module defining the section's configs (`motion_correction_configs`, `compression_configs`, `demixing_configs`; any other module lands in an Other column). Labels, tooltips and the Advanced and Stable folds come from `fastophys/visualization/imgui/param_hints.py`, keyed by config class, so a new pipeline reusing existing configs needs no GUI code
 
 Parsing:
 - booleans take `true/false/1/0/yes/no/on/off`: `--remove-intermediates true`
-- fields marked `*` in `masknmf params` (arrays, templates, detrenders, pixel/frame weighting) are Python only
+- fields marked `*` in `fastophys params` (arrays, templates, detrenders, pixel/frame weighting) are Python only
 
 Movie input (`MOVIE`, `--glutamate-channel`, `--calcium-channel`, `view --raw`):
 - `movie.tif` / `movie.tiff`: `TiffArray`
@@ -68,14 +68,14 @@ Movie input (`MOVIE`, `--glutamate-channel`, `--calcium-channel`, `view --raw`):
 
 ```bash
 # every default, ready to edit
-masknmf params --pipeline two-photon-calcium --json > configs.json
-masknmf run movie.tif --fs 30 --config configs.json   # the file names the pipeline, so --pipeline is optional
+fastophys params --pipeline two-photon-calcium --json > configs.json
+fastophys run movie.tif --fs 30 --config configs.json   # the file names the pipeline, so --pipeline is optional
 
 # rerun with an earlier run's configs (and frame rate, unless --fs is given)
-masknmf run movie.tif --config ./20260923T120000_two-photon-calcium/config.json
+fastophys run movie.tif --config ./20260923T120000_two-photon-calcium/config.json
 
 # many movies, one run folder beside each; quote the glob
-masknmf run "D:/sessions/*/movie.tif" --config ./20260923T120000_two-photon-calcium/config.json
+fastophys run "D:/sessions/*/movie.tif" --config ./20260923T120000_two-photon-calcium/config.json
 ```
 
 Batches:
@@ -108,8 +108,8 @@ A run folder's `config.json`:
 - a resumed run (`--resume`, or `--compress-kind skip --output-folder <run folder>`) is a new run folder: the registration, and the compression it reuses, are copied in, the earlier folder is left as it is, and config.json keeps the earlier moco and compression configs, inputs and timings
 - with `--resume`, every setting not given, all but `--stop-after`, is the earlier run's, from the config.json beside its results file, and the movie it recorded is read unless one is given; anything given replaces it
 - a run that fails keeps its folder, marked failed in config.json with the error in its log, whenever it saved a registration or a compression; from Python too
-- `inputs`: the movie and arrays the run read, with their size and modification time; `masknmf run --config <run folder>/config.json` reruns on them unless a movie is given
-- a finished run prints the `masknmf view` line that opens it, with the movie as `--raw`
+- `inputs`: the movie and arrays the run read, with their size and modification time; `fastophys run --config <run folder>/config.json` reruns on them unless a movie is given
+- a finished run prints the `fastophys view` line that opens it, with the movie as `--raw`
 
 ---
 
@@ -127,48 +127,48 @@ Init args: `--output-folder`, `--load-into-ram`, `--frame-batch-size`, `--device
 
 ```bash
 # all defaults -> <movie's folder>/<timestamp>_two-photon-calcium/results.hdf5
-masknmf run --pipeline two-photon-calcium movie.tif --fs 30
+fastophys run --pipeline two-photon-calcium movie.tif --fs 30
 
 # directory of tiffs, run folder under ./session1_out, drop the compression once demixed
-masknmf run --pipeline two-photon-calcium ./session1_tiffs/ --fs 30 \
+fastophys run --pipeline two-photon-calcium ./session1_tiffs/ --fs 30 \
     --output-folder ./session1_out \
     --remove-intermediates true
 
 # hdf5 input
-masknmf run --pipeline two-photon-calcium raw.h5 --dataset /mov --fs 15
+fastophys run --pipeline two-photon-calcium raw.h5 --dataset /mov --fs 15
 
 # piecewise-rigid moco at its defaults
-masknmf run --pipeline two-photon-calcium movie.tif --fs 30 --motion-correct-kind piecewise-rigid
+fastophys run --pipeline two-photon-calcium movie.tif --fs 30 --motion-correct-kind piecewise-rigid
 
 # registration only, then check it: raw beside registered with the shifts
-masknmf run --pipeline two-photon-calcium movie.tif --fs 30 --stop-after registration
-masknmf view ./20260923T120000_two-photon-calcium --raw movie.tif
+fastophys run --pipeline two-photon-calcium movie.tif --fs 30 --stop-after registration
+fastophys view ./20260923T120000_two-photon-calcium --raw movie.tif
 
 # the same registration, movie and settings, compression re-run with another config
-masknmf run --pipeline two-photon-calcium --stop-after compression \
+fastophys run --pipeline two-photon-calcium --stop-after compression \
     --resume ./20260923T120000_two-photon-calcium/results.hdf5 --compress-kind compress
 
 # the same registration and compression, demixing with the configs in demixing.json
-masknmf run --pipeline two-photon-calcium --compress-kind skip --config demixing.json \
+fastophys run --pipeline two-photon-calcium --compress-kind skip --config demixing.json \
     --resume ./20260923T120000_two-photon-calcium/results.hdf5
 
 # the run again, exactly as recorded
-masknmf run --config ./20260923T120000_two-photon-calcium/config.json
+fastophys run --config ./20260923T120000_two-photon-calcium/config.json
 
 # already registered: skip moco, zero the border of the shift mask
-masknmf run --pipeline two-photon-calcium registered.tif --fs 30 \
+fastophys run --pipeline two-photon-calcium registered.tif --fs 30 \
     --motion-correct-kind skip --exclude-border-radius 10
 
 # re-run only demixing on an earlier run's compression, in a new run folder beside it (no movie needed, no raw traces)
-masknmf run --pipeline two-photon-calcium --fs 30 --compress-kind skip \
+fastophys run --pipeline two-photon-calcium --fs 30 --compress-kind skip \
     --output-folder ./20260923T120000_two-photon-calcium
 
 # the same with the movie the run recorded, so demixing gets raw traces
-masknmf run --pipeline two-photon-calcium --compress-kind skip \
+fastophys run --pipeline two-photon-calcium --compress-kind skip \
     --resume ./20260923T120000_two-photon-calcium/results.hdf5
 
 # force CPU, smaller batches
-masknmf run --pipeline two-photon-calcium movie.tif --fs 30 --device cpu --frame-batch-size 100
+fastophys run --pipeline two-photon-calcium movie.tif --fs 30 --device cpu --frame-batch-size 100
 ```
 
 ## one-photon-culture (`OnePhotonCulturePipeline`)
@@ -182,16 +182,16 @@ Init args: `--output-folder`, `--load-into-ram`, `--frame-batch-size`, `--device
 
 ```bash
 # minimal: gradient moco, default compression + demixing
-masknmf run --pipeline one-photon-culture voltage.tif --fs 400 \
+fastophys run --pipeline one-photon-culture voltage.tif --fs 400 \
     --indicator-sign negative --active-frames active.npy
 
 # positive indicator, no moco, data loaded into RAM
-masknmf run --pipeline one-photon-culture voltage.tif --fs 1000 \
+fastophys run --pipeline one-photon-culture voltage.tif --fs 1000 \
     --indicator-sign positive --active-frames active.npy \
     --motion-correct-kind skip --load-into-ram true
 
 # re-demix an earlier run's compression, in a new run folder beside it
-masknmf run --pipeline one-photon-culture voltage.tif --fs 400 \
+fastophys run --pipeline one-photon-culture voltage.tif --fs 400 \
     --indicator-sign negative --active-frames active.npy --compress-kind skip \
     --output-folder ./voltage_out/20260923T120000_one-photon-culture
 ```
@@ -202,21 +202,21 @@ Sections: `motion-correct` (rigid | piecewise-rigid | skip: the channels are com
 Run args: `--glutamate-channel`, `--calcium-channel`, `--exclude-initial-frames` (default 200), `--stop-after {registration,compression,demixing}`.
 Init args: `--output-folder`, `--frame-batch-size`, `--device`, `--log-level`.
 
-- both movies are flags, and either can be left out (`masknmf params` lists both as required)
+- both movies are flags, and either can be left out (`fastophys params` lists both as required)
 - writes `results.glutamate.hdf5` and `results.calcium.hdf5` instead of `results.hdf5`
 - always loads into RAM; there is no `--load-into-ram`
 
 ```bash
 # both channels
-masknmf run --pipeline glutamate-calcium-spine \
+fastophys run --pipeline glutamate-calcium-spine \
     --glutamate-channel glu.tif --calcium-channel ca.tif
 
 # glutamate only, results in a folder
-masknmf run --pipeline glutamate-calcium-spine \
+fastophys run --pipeline glutamate-calcium-spine \
     --glutamate-channel glu.tif --output-folder ./spines_out
 
 # calcium only, keep every frame
-masknmf run --pipeline glutamate-calcium-spine \
+fastophys run --pipeline glutamate-calcium-spine \
     --calcium-channel ca.tif --exclude-initial-frames 0
 ```
 
@@ -229,13 +229,13 @@ Init args: `--output-folder`, `--load-into-ram`, `--frame-batch-size`, `--device
 
 ```bash
 # minimal
-masknmf run --pipeline widefield-singlechannel wf.tif
+fastophys run --pipeline widefield-singlechannel wf.tif
 
 # zero a 10 px border of the compression pixel weighting
-masknmf run --pipeline widefield-singlechannel wf.tif --exclude-border-radius 10
+fastophys run --pipeline widefield-singlechannel wf.tif --exclude-border-radius 10
 
 # no moco, plain compression at its defaults
-masknmf run --pipeline widefield-singlechannel wf.tif --motion-correct-kind skip --compress-kind compress
+fastophys run --pipeline widefield-singlechannel wf.tif --motion-correct-kind skip --compress-kind compress
 ```
 
 ## view
@@ -255,33 +255,33 @@ A folder opens by the first match:
 | `*results*.hdf5` files | as the glob `FOLDER/*results*.hdf5`: each results file's newest curated file, else the results file |
 
 ```bash
-masknmf view "sessions/*/results.hdf5" --list      # print which stage groups each file holds
-masknmf view results.hdf5                          # demixing viewer (compression only when there is no demixing)
-masknmf view ./20260923T120000_two-photon-calcium   # the run folder's results.hdf5, or its newest curated file
-masknmf view results.hdf5 --raw movie.tif --fs 30  # + raw and registered panels; a registration-only file needs --raw
-masknmf view results.hdf5 --raw movie.tif --compression  # + lag-1 autocorrelation images of the registered, compressed and residual movies
-masknmf view results.hdf5 --raw raw.h5 --dataset /mov --device cpu
-masknmf view results.glutamate.hdf5 --prefix global  # the glutamate pipeline's whole-dendrite result
-masknmf view results.hdf5 suite2p/plane0           # the same plane by masknmf and by suite2p, side by side
+fastophys view "sessions/*/results.hdf5" --list      # print which stage groups each file holds
+fastophys view results.hdf5                          # demixing viewer (compression only when there is no demixing)
+fastophys view ./20260923T120000_two-photon-calcium   # the run folder's results.hdf5, or its newest curated file
+fastophys view results.hdf5 --raw movie.tif --fs 30  # + raw and registered panels; a registration-only file needs --raw
+fastophys view results.hdf5 --raw movie.tif --compression  # + lag-1 autocorrelation images of the registered, compressed and residual movies
+fastophys view results.hdf5 --raw raw.h5 --dataset /mov --device cpu
+fastophys view results.glutamate.hdf5 --prefix global  # the glutamate pipeline's whole-dendrite result
+fastophys view results.hdf5 suite2p/plane0           # the same plane by fastophys and by suite2p, side by side
 ```
 
 ## suite2p and caiman results
 
-The demixing viewer opens suite2p's and caiman's results through adapters, so a masknmf run and a suite2p or caiman
+The demixing viewer opens suite2p's and caiman's results through adapters, so a fastophys run and a suite2p or caiman
 run of the same movie are compared in the same viewer, one window each.
 
 ```bash
-masknmf view suite2p/plane5                       # a plane folder, or its stat.npy
-masknmf view suite2p                              # every plane in it, one viewer each
-masknmf view run_folder/results.hdf5 suite2p/plane5   # masknmf beside suite2p
-masknmf view suite2p/plane5 --raw movie.tif       # with the raw movie as a panel
-masknmf view cnmf.hdf5                            # a file caiman's CNMF.save wrote
-masknmf view cnmf.hdf5 --raw movie_d1_512_d2_512_d3_1_order_C_frames_3000.mmap   # with the movie caiman fit
+fastophys view suite2p/plane5                       # a plane folder, or its stat.npy
+fastophys view suite2p                              # every plane in it, one viewer each
+fastophys view run_folder/results.hdf5 suite2p/plane5   # fastophys beside suite2p
+fastophys view suite2p/plane5 --raw movie.tif       # with the raw movie as a panel
+fastophys view cnmf.hdf5                            # a file caiman's CNMF.save wrote
+fastophys view cnmf.hdf5 --raw movie_d1_512_d2_512_d3_1_order_C_frames_3000.mmap   # with the movie caiman fit
 ```
 
 - suite2p: the `data.bin` beside `stat.npy` gives the residual, read once when the viewer opens; the shifts and frame rate are ops'
 - caiman: the components in `estimates/idx_components`; `--raw` with a CNMF-E ring model gives the background and residual
-- Demix and curated files need a masknmf run; `--classify`, `--prefix`, `--compression` and `masknmf track` take masknmf results only
+- Demix and curated files need a fastophys run; `--classify`, `--prefix`, `--compression` and `fastophys track` take fastophys results only
 - launcher: View results takes the same paths
 
 ## classification
@@ -294,26 +294,26 @@ Label ROIs by hand, train a ROICaT classifier, classify new sessions.
 
 ```bash
 # label ROIs; --classifier is where Train saves, and an existing file is selected for Classify
-masknmf view "sessions/*/results.hdf5" --classify --labels soma,dendrite,junk --classifier cells.roicat_classifier
+fastophys view "sessions/*/results.hdf5" --classify --labels soma,dendrite,junk --classifier cells.roicat_classifier
 
 # train on the labeled ROIs; unlabeled ones are left out. writes cells.roicat_classifier and cells.training.json
-masknmf train-classifier "sessions/*/results.hdf5" --out cells
+fastophys train-classifier "sessions/*/results.hdf5" --out cells
 
 # classify new sessions; predictions are stored, labels are left as they are
-masknmf classify "new_sessions/**/results.hdf5" --classifier cells.roicat_classifier --device cpu
+fastophys classify "new_sessions/**/results.hdf5" --classifier cells.roicat_classifier --device cpu
 ```
 
 ## multisession
 
-`masknmf track` matches ROIs across sessions with ROICaT.
+`fastophys track` matches ROIs across sessions with ROICaT.
 
 - one session per results file, numbered in the order given (a glob sorts by path)
 - files without top-level demixing results are skipped; at least two sessions must remain
 
 ```bash
 # --um-per-pixel is the imaging resolution (default 1.2); --device cpu keeps ROICaT off the gpu
-masknmf track day1/results.hdf5 day2/results.hdf5 day3/results.hdf5 --out ./tracking
-masknmf track "sessions/day*/*/results*.hdf5" --out ./tracking --um-per-pixel 0.8 --device cpu
+fastophys track day1/results.hdf5 day2/results.hdf5 day3/results.hdf5 --out ./tracking
+fastophys track "sessions/day*/*/results*.hdf5" --out ./tracking --um-per-pixel 0.8 --device cpu
 ```
 
 `--out` is the experiment's tracking folder. Each run adds a timestamped folder and manifest, so one experiment can hold several runs:
@@ -329,8 +329,8 @@ experiment/
     20261003T091240_roicat-tracking-manifest.json
 ```
 
-- run folder: `<timestamp>.tracking.results_all.richfile.zip`, `.run_data.richfile.zip`, `.params.yaml`, `.masknmf_sessions.json`
-- manifest: what `masknmf view` opens, found by its `_roicat-tracking-manifest.json` name
+- run folder: `<timestamp>.tracking.results_all.richfile.zip`, `.run_data.richfile.zip`, `.params.yaml`, `.fastophys_sessions.json`
+- manifest: what `fastophys view` opens, found by its `_roicat-tracking-manifest.json` name
 
 ```json
 {
@@ -344,24 +344,24 @@ experiment/
 - a results file on another drive is recorded by absolute path
 - keep the `.richfile.zip` files zipped: unzipping `run_data` on Windows silently drops files past the 260 character path limit, and a zip beside its unzipped copy is refused
 
-From Python: `RoicatTracker().run_tracking(RoicatDataAdapter.from_masknmf(files))` then `.to_roicat_dir(folder)`;
+From Python: `RoicatTracker().run_tracking(RoicatDataAdapter.from_fastophys(files))` then `.to_roicat_dir(folder)`;
 `RoicatTrackingResults.from_manifest(path)` loads a run back. The launcher's Track sessions page builds the same command.
 
 ```bash
 # newest run of a tracking folder
-masknmf view ./tracking
+fastophys view ./tracking
 
 # the same, from the folder holding the tracking folder
-masknmf view .
+fastophys view .
 
 # one run of several
-masknmf view ./tracking/20261001T180415_roicat-tracking-manifest.json
+fastophys view ./tracking/20261001T180415_roicat-tracking-manifest.json
 
 # results files the manifest no longer finds: pass them after it
-masknmf view ./tracking "sessions/day*/*/results.hdf5"
+fastophys view ./tracking "sessions/day*/*/results.hdf5"
 
 # print the sessions and the file each one reads, marking missing ones
-masknmf view ./tracking "sessions/day*/*/results.hdf5" --list
+fastophys view ./tracking "sessions/day*/*/results.hdf5" --list
 ```
 
 - results files after the folder replace the recorded ones, each matched to its session by ROI count
@@ -380,7 +380,7 @@ Viewer:
 ## curated results files
 
 The demixing viewer's Demix (Python: `SingleSessionDemixingVis(..., results_path=...)`, or
-`masknmf.demixing.update_signals` then `write_curated`) never changes a results file; it writes a new one beside it:
+`fastophys.demixing.update_signals` then `write_curated`) never changes a results file; it writes a new one beside it:
 
 | file | holds |
 |---|---|
@@ -398,20 +398,20 @@ Which file a command reads:
 | RESULTS given as | file used |
 |---|---|
 | a file path | exactly that file |
-| a glob (CLI), or a folder (`masknmf view FOLDER`, classification viewer's Open) | for each results file, its newest curated file when the glob matched one, else the results file; the CLI prints how many it left out |
+| a glob (CLI), or a folder (`fastophys view FOLDER`, classification viewer's Open) | for each results file, its newest curated file when the glob matched one, else the results file; the CLI prints how many it left out |
 
 ```bash
-masknmf view "sessions/*/*.hdf5" --classify              # newest curated file per run, else results.hdf5
-masknmf view "sessions/*/results.hdf5" --classify        # uncurated only
-masknmf view sessions/day1/results.20260930T122707.curated.hdf5   # one given version
+fastophys view "sessions/*/*.hdf5" --classify              # newest curated file per run, else results.hdf5
+fastophys view "sessions/*/results.hdf5" --classify        # uncurated only
+fastophys view sessions/day1/results.20260930T122707.curated.hdf5   # one given version
 ```
 
 Per command:
 
-- `masknmf view FILE`: a curated file has no registration group, so no shift traces or registered panel; `--raw` still adds the raw panel
+- `fastophys view FILE`: a curated file has no registration group, so no shift traces or registered panel; `--raw` still adds the raw panel
 - `--classify`, `train-classifier`, `classify`: each file is one session with its own `.labels.hdf5`; a curated file starts unlabeled
-- `masknmf track`: clusters index ROIs by position, so a tracking belongs to those exact files. Curate first, then track; re-track any day curated later
-- `masknmf view TRACKING_FOLDER [FILES...]`: a file whose ROI count differs from the tracking's is refused
+- `fastophys track`: clusters index ROIs by position, so a tracking belongs to those exact files. Curate first, then track; re-track any day curated later
+- `fastophys view TRACKING_FOLDER [FILES...]`: a file whose ROI count differs from the tracking's is refused
   (`session 1: ... holds 60 ROIs, the tracking 63; the file was curated or re-run after tracking, so track the
   sessions' current files again`)
 
@@ -419,7 +419,7 @@ Python:
 
 | call | does |
 |---|---|
-| `masknmf.demixing.write_curated(path, results, drop, num_masks, filters)` | writes `<stem>.<stamp>.curated.hdf5` beside `path`, returns its path |
-| `masknmf.demixing.results_stem(path)` | the results file a file is or descends from: `results.calcium.<stamp>.curated.hdf5 -> results.calcium` |
-| `masknmf.demixing.latest_results(paths)` | the glob rule above: one file per results file, its newest curated one when present |
+| `fastophys.demixing.write_curated(path, results, drop, num_masks, filters)` | writes `<stem>.<stamp>.curated.hdf5` beside `path`, returns its path |
+| `fastophys.demixing.results_stem(path)` | the results file a file is or descends from: `results.calcium.<stamp>.curated.hdf5 -> results.calcium` |
+| `fastophys.demixing.latest_results(paths)` | the glob rule above: one file per results file, its newest curated one when present |
 | `RoicatTrackingResults(..., session_files=...)`, `.session_files = ...`, `from_roicat_dir(..., session_files=...)` | refuse a file whose ROI count differs from the tracking's |

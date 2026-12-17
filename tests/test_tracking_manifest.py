@@ -1,4 +1,4 @@
-"""A tracking run saves a timestamped folder and a manifest beside it; masknmf view opens a manifest, or a folder's newest."""
+"""A tracking run saves a timestamped folder and a manifest beside it; fastophys view opens a manifest, or a folder's newest."""
 
 import json
 
@@ -8,8 +8,8 @@ import pytest
 import scipy.sparse
 
 pytest.importorskip("roicat")
-from masknmf import cli
-from masknmf.multisession import RoicatTrackingResults, roicat_tracking
+from fastophys import cli
+from fastophys.multisession import RoicatTrackingResults, roicat_tracking
 
 
 def test_each_run_saves_a_folder_and_a_manifest_and_view_opens_the_newest(tmp_path, capsys, monkeypatch):

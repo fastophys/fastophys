@@ -1,7 +1,7 @@
 """The 1p calcium pipeline reports its tuned defaults, and cell_radius sets every setting sized by the soma radius."""
 from dataclasses import asdict
 
-from masknmf.pipelines import OnePhotonCalciumPipeline
+from fastophys.pipelines import OnePhotonCalciumPipeline
 
 
 def test_pipeline_reports_the_tuned_settings():

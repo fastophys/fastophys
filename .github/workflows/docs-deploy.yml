@@ -54,18 +54,18 @@ jobs:
       - name: set output pr
         if: ${{ github.ref != 'refs/heads/main' }}
         # sets dir to the branch name when it's a PR
-        # ex: masknmf.org/ver/feature-branch
+        # ex: fastophys.org/ver/feature-branch
         run: echo "DOCS_VERSION_DIR=$GITHUB_HEAD_REF" >> "$GITHUB_ENV"
 
       - name: set output release
         if: ${{ github.ref_type == 'tag' }}
         # sets dir to the release version tag, ex. v0.3.0 (I think...)
-        # ex: masknmf.org/ver/v0.3.0
+        # ex: fastophys.org/ver/v0.3.0
         run: echo "DOCS_VERSION_DIR=$GITHUB_REF_NAME" >> "$GITHUB_ENV"
 
       - name: set output dev
         if: ${{ github.ref == 'refs/heads/main' }}
-        # any push to main goes to masknmf.org/ver/dev
+        # any push to main goes to fastophys.org/ver/dev
         run: echo "DOCS_VERSION_DIR=dev" >> "$GITHUB_ENV"
 
       # upload docs via SCP
@@ -88,7 +88,7 @@ jobs:
         uses: mshick/add-pr-comment@v2
         with:
           message: |
-            📚 Docs preview built and uploaded! https://www.masknmf.org/ver/${{ env.DOCS_VERSION_DIR }}
+            📚 Docs preview built and uploaded! https://www.fastophys.org/ver/${{ env.DOCS_VERSION_DIR }}
 
       # upload docs via SCP
       - name: Deploy docs release

@@ -6,7 +6,7 @@ PMDArray
 ========
 PMDArray
 ========
-.. currentmodule:: masknmf
+.. currentmodule:: fastophys
 
 Constructor
 ~~~~~~~~~~~

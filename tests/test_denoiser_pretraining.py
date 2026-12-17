@@ -9,11 +9,11 @@ import numpy as np
 import pytest
 import torch
 
-import masknmf
-from masknmf import cli, launcher
-from masknmf.pipelines import scraper
-from masknmf.pipelines.configs import CompressConfig, CompressDenoiseConfig
-from masknmf.pipelines.twophoton_calcium import TwoPhotonCalciumPipeline
+import fastophys
+from fastophys import cli, launcher
+from fastophys.pipelines import scraper
+from fastophys.pipelines.configs import CompressConfig, CompressDenoiseConfig
+from fastophys.pipelines.twophoton_calcium import TwoPhotonCalciumPipeline
 
 from test_launcher_defaults import render_frames
 
@@ -40,30 +40,30 @@ def filepaths_results(movie, tmp_path_factory):
     folder = tmp_path_factory.mktemp("compressions")
     filepaths = []
     for i, num_frames in enumerate((1000, 800)):
-        compression = masknmf.compression.CompressStrategy(block_sizes=(16, 16), device="cpu").compress(movie[:num_frames])
+        compression = fastophys.compression.CompressStrategy(block_sizes=(16, 16), device="cpu").compress(movie[:num_frames])
         filepaths.append(str(folder / f"results_{i}.hdf5"))
         compression.export(filepaths[-1])
     return filepaths
 
 
 def test_a_saved_denoiser_loads_with_the_same_weights(tmp_path):
-    model = masknmf.compression.denoising.TotalVarianceTemporalDenoiser()
+    model = fastophys.compression.denoising.TotalVarianceTemporalDenoiser()
     filepath = str(tmp_path / "denoiser.pt")
-    masknmf.compression.save_denoiser(model, filepath)
-    loaded = masknmf.compression.load_denoiser(filepath)
+    fastophys.compression.save_denoiser(model, filepath)
+    loaded = fastophys.compression.load_denoiser(filepath)
     for name, weights in model.state_dict().items():
         assert torch.equal(weights, loaded.state_dict()[name])
 
 
 def test_pretraining_on_results_files_saves_weights_the_strategy_compresses_with(movie, filepaths_results, tmp_path, monkeypatch):
     filepath = str(tmp_path / "denoiser.pt")
-    model = masknmf.compression.pretrain_denoiser(filepaths_results, filepath, num_steps=1)
-    loaded = masknmf.compression.load_denoiser(filepath)
+    model = fastophys.compression.pretrain_denoiser(filepaths_results, filepath, num_steps=1)
+    loaded = fastophys.compression.load_denoiser(filepath)
     for name, weights in model.state_dict().items():
         assert torch.equal(weights.cpu(), loaded.state_dict()[name])
 
-    monkeypatch.setattr(masknmf.compression.denoising, "train_total_variance_denoiser", raise_if_trained)
-    strategy = masknmf.compression.CompressDenoiseStrategy(block_sizes=(16, 16), device="cpu", filepath_denoiser=filepath)
+    monkeypatch.setattr(fastophys.compression.denoising, "train_total_variance_denoiser", raise_if_trained)
+    strategy = fastophys.compression.CompressDenoiseStrategy(block_sizes=(16, 16), device="cpu", filepath_denoiser=filepath)
     results = strategy.compress(movie)
     assert results.shape == movie.shape
     assert np.isfinite(np.asarray(results[:])).all()
@@ -85,7 +85,7 @@ def test_a_pipeline_takes_the_weights_from_its_config_or_its_denoiser_property(t
 def test_the_command_line_trains_on_results_files_and_run_takes_the_weights(filepaths_results, tmp_path):
     filepath = str(tmp_path / "denoiser.pt")
     cli.main(["train-denoiser", *filepaths_results, "--out", filepath, "--steps", "1"])
-    assert masknmf.compression.load_denoiser(filepath) is not None
+    assert fastophys.compression.load_denoiser(filepath) is not None
 
     spec = cli.spec_for(slug="two-photon-calcium")
     assert "denoiser" in [param.field for param in spec.properties]

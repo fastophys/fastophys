@@ -6,8 +6,8 @@ import numpy as np
 import os
 import sys
 from typing import *
-import masknmf
-from masknmf import utils
+import fastophys
+from fastophys import utils
 import torch
 from tqdm import tqdm
 
@@ -30,14 +30,14 @@ def make_masks_from_suite2p_statfile(stat: dict,
     return signal_arr, neuropil_signal_arr
 
 def demix_with_s2p_outputs(folder: str,
-                           pmd_object: masknmf.CompressionArray,
-                           device='cuda') -> masknmf.DemixingResults:
+                           pmd_object: fastophys.CompressionArray,
+                           device='cuda') -> fastophys.DemixingResults:
 
     """
     Goal here is to compare the suite2p results directly w.r.t. the PMD array: how well does suite2p demix the PMD representation of the data? 
     Args:
         folder (str): An absolute folder path describing a folder containing all of the suite2p outputs (named in the usual way)
-        pmd_object (masknmf.CompressionArray)
+        pmd_object (fastophys.CompressionArray)
     """
     is_cell = np.load(os.path.join(folder, "iscell.npy"))
     c_traces = np.load(os.path.join(folder, "F.npy"), allow_pickle=True)
@@ -61,7 +61,7 @@ def demix_with_s2p_outputs(folder: str,
 
     num_frames, fov_dim1, fov_dim2 = pmd_object.shape
     frame_batch_size = 300
-    unfiltered_pmd_demixer = masknmf.demixing.signal_demixer.SignalDemixer(
+    unfiltered_pmd_demixer = fastophys.demixing.signal_demixer.SignalDemixer(
                                                     pmd_object,
                                                     device=device,
                                                     frame_batch_size=frame_batch_size)
@@ -98,13 +98,13 @@ def demix_with_s2p_outputs(folder: str,
     
 
 def build_s2p_demixingresults(folder: str,
-                              pmd_object: masknmf.CompressionArray,
-                              device = 'cpu') -> masknmf.DemixingResults:
+                              pmd_object: fastophys.CompressionArray,
+                              device = 'cpu') -> fastophys.DemixingResults:
     """
     Goal here is to compare the suite2p results directly w.r.t. the PMD array: how well does suite2p demix the PMD representation of the data? 
     Args:
         folder (str): An absolute folder path describing a folder containing all of the suite2p outputs (named in the usual way)
-        pmd_object (masknmf.CompressionArray)
+        pmd_object (fastophys.CompressionArray)
     """
     is_cell = np.load(os.path.join(folder, "iscell.npy"))
     c_traces = np.load(os.path.join(folder, "F.npy"), allow_pickle=True)
@@ -126,16 +126,16 @@ def build_s2p_demixingresults(folder: str,
     signal_spatial = signal_spatial.reshape((ops['Ly'], ops['Lx'], -1))
     neuropil_spatial = neuropil_spatial.reshape((ops['Ly'], ops['Lx'], -1))
 
-    a_suite2p = masknmf.demixing.demixing_utils.ndarray_to_torch_sparse_coo(signal_spatial.reshape((-1, signal_spatial.shape[2]))).to(device)
+    a_suite2p = fastophys.demixing.demixing_utils.ndarray_to_torch_sparse_coo(signal_spatial.reshape((-1, signal_spatial.shape[2]))).to(device)
     c_suite2p = torch.from_numpy(c_traces).float().to(device)
     
-    c_suite2p_rescale, b_rescale = masknmf.demixing.regression_update.alternating_least_squares_affine_fit(pmd_object.u.to(device),
+    c_suite2p_rescale, b_rescale = fastophys.demixing.regression_update.alternating_least_squares_affine_fit(pmd_object.u.to(device),
                                                                                                        pmd_object.v.to(device),
                                                                                                        a_suite2p.to(device),
                                                                                                        c_suite2p.to(device),
                                                                                                       scale_nonneg=True)
 
-    results = masknmf.DemixingResults(pmd_object.shape,
+    results = fastophys.DemixingResults(pmd_object.shape,
                                   pmd_object.u,
                                   pmd_object.v,
                                   a_suite2p.coalesce(),
@@ -147,7 +147,7 @@ def build_s2p_demixingresults(folder: str,
 
 
 ######
-## Below code is for matching neurons between suite2p and masknmf results
+## Below code is for matching neurons between suite2p and fastophys results
 ######
 
 def find_unmatched_neurons(first_a: np.ndarray,

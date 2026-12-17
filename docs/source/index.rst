@@ -1,5 +1,5 @@
-Welcome to masknmf's documentation!
-=======================================
+Welcome to FastOphysLib's documentation!
+==========================================
 
 .. toctree::
    :maxdepth: 2
@@ -21,12 +21,12 @@ The absolute bestest optical physiology analysis library.
 Getting help
 ============
 
-Don't hesitate to post on GitHub, this is the best way to reach out! We will respond within hours or a day. https://github.com/apasarkar/masknmf-toolbox/issues
+Don't hesitate to post on GitHub, this is the best way to reach out! We will respond within hours or a day. https://github.com/apasarkar/FastOphysLib/issues
 
 Contributing
 ============
 
-Contributions are welcome! See the `contributing guide on GitHub <https://github.com/apasarkar/masknmf-toolbox/blob/main/CONTRIBUTING.md>`_
+Contributions are welcome! See the `contributing guide on GitHub <https://github.com/apasarkar/FastOphysLib/blob/main/CONTRIBUTING.md>`_
 
 Indices and tables
 ==================

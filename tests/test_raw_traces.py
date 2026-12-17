@@ -4,8 +4,8 @@ import numpy as np
 import pytest
 import torch
 
-import masknmf
-from masknmf.pipelines.subcellular import GlutamateCalciumSpinePipeline
+import fastophys
+from fastophys.pipelines.subcellular import GlutamateCalciumSpinePipeline
 
 
 @pytest.fixture(scope="module")
@@ -35,10 +35,10 @@ def test_every_demixing_result_stores_raw_traces_that_the_compressed_movie_turns
         glutamate if with_glutamate else None, calcium, compute_raw_correlation=True)
     for channel in ["glutamate", "calcium"] if with_glutamate else ["calcium"]:
         path = run / f"results.{channel}.hdf5"
-        compressed = np.asarray(masknmf.CompressionArray.from_hdf5(path)[:])  # good frames only
-        retained = np.flatnonzero(masknmf.io.read_good_frames(path))
+        compressed = np.asarray(fastophys.CompressionArray.from_hdf5(path)[:])  # good frames only
+        retained = np.flatnonzero(fastophys.io.read_good_frames(path))
         for prefix in ["", "global"]:
-            results = masknmf.DemixingResults.from_hdf5(path, prefix=prefix)  # infilled to the raw frame count
+            results = fastophys.DemixingResults.from_hdf5(path, prefix=prefix)  # infilled to the raw frame count
             assert results.temporal_demixed_raw.shape == results.temporal_demixed.shape
             assert results.raw_residual_correlation_image.shape == results.fov_shape
             assert np.isfinite(results.temporal_demixed_raw.numpy()).all()
@@ -47,10 +47,10 @@ def test_every_demixing_result_stores_raw_traces_that_the_compressed_movie_turns
             movie[retained] = compressed
             untouched = movie.copy()
             # the raw movie differs from the compressed one only by the noise compression removed
-            from_compressed = masknmf.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu").numpy()
+            from_compressed = fastophys.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu").numpy()
             np.testing.assert_array_equal(movie, untouched)  # the caller's movie is not modified
             # an explicit noise image is the same as the results' own
-            with_noise = masknmf.demixing.estimate_temporal_demixed_raw(
+            with_noise = fastophys.demixing.estimate_temporal_demixed_raw(
                 results, movie, device="cpu", noise=results.noise_variance_image).numpy()
             np.testing.assert_array_equal(with_noise, from_compressed)
             # raw traces carry each signal's share of the mean image: the least-squares projection of
@@ -64,15 +64,15 @@ def test_every_demixing_result_stores_raw_traces_that_the_compressed_movie_turns
 
 
 def test_results_without_a_noise_image_are_estimated_at_the_scale_of_the_movie(tmp_path):
-    from masknmf.io import OpenedResults
+    from fastophys.io import OpenedResults
     from test_adapter_sources import FRAMES, write_suite2p_plane
 
     write_suite2p_plane(tmp_path / "plane0")
     results = OpenedResults.open(tmp_path / "plane0").results
     assert results.noise_variance_image is None
     movie = np.asarray(results.motion_corrected_data[:], dtype=np.float32)
-    traces = masknmf.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu")
+    traces = fastophys.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu")
     assert traces.shape == (FRAMES, results.temporal_demixed.shape[1]) and torch.isfinite(traces).all()
     ones = torch.ones(movie.shape[1] * movie.shape[2])
-    with_ones = masknmf.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu", noise=ones)
+    with_ones = fastophys.demixing.estimate_temporal_demixed_raw(results, movie, device="cpu", noise=ones)
     np.testing.assert_array_equal(traces.numpy(), with_ones.numpy())

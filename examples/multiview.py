@@ -29,8 +29,8 @@ import numpy as np
 import scipy.sparse
 from imgui_bundle import imgui
 
-from masknmf import cli
-from masknmf.multisession import RoicatTrackingResults
+from fastophys import cli
+from fastophys.multisession import RoicatTrackingResults
 
 COLOR_UNCLUSTERED = (0.45, 0.45, 0.45)
 COLOR_BOX = (1.0, 1.0, 1.0)
@@ -66,7 +66,7 @@ def load_tracking(path: str) -> RoicatTrackingResults:
     Parameters
     ----------
     path : str
-        Anything ``masknmf view`` accepts as a tracking run.
+        Anything ``fastophys view`` accepts as a tracking run.
 
     Returns
     -------
@@ -437,7 +437,7 @@ def open_multiview(view: Multiview, size: Tuple[int, int] = (1700, 1000)) -> fpl
         shape=grid_shape(num_sessions=view.tracking.num_sessions),
         controller_ids="sync",
         size=size,
-        canvas_kwargs={"title": "masknmf multiview"},
+        canvas_kwargs={"title": "fastophys multiview"},
     )
     view.figure = figure
     for subplot in figure:

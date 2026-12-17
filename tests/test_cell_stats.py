@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import numpy as np
 import torch
 
-from masknmf.demixing.cell_stats import CellStats
+from fastophys.demixing.cell_stats import CellStats
 
 
 def test_from_results_matches_the_definitions_computed_in_float64():

@@ -1,4 +1,4 @@
-These scripts show how to process a single plane of imaging data. Going from a data_raw.bin file to masknmf demixing outputs. 
+These scripts show how to process a single plane of imaging data. Going from a data_raw.bin file to fastophys demixing outputs. 
 
 (1) To run the motion correction pipeline on a data_raw.bin file do: 
 ```

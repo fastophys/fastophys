@@ -1,4 +1,4 @@
-"""Open the masknmf viewers on a GlutamateCalciumSpinePipeline run folder.
+"""Open the fastophys viewers on a GlutamateCalciumSpinePipeline run folder.
 
     python examples/pipelines/view_glu_ca_results.py <run_folder> motion red.tif
     python examples/pipelines/view_glu_ca_results.py <run_folder> compression red.tif --channel calcium
@@ -21,16 +21,16 @@ import fastplotlib as fpl
 import numpy as np
 import tifffile
 
-import masknmf
-from masknmf.visualization import CompressionVis, MotionCorrectionVis, SingleSessionDemixingVis
-from masknmf.pipelines.configs.demixing_configs import NMFConfig
-from masknmf.pipelines.subcellular.glutamate_calcium_spines import GlutamateCalciumSpinePipeline, NMF_JUST_HALS
-from masknmf.utils import torch_select_device
+import fastophys
+from fastophys.visualization import CompressionVis, MotionCorrectionVis, SingleSessionDemixingVis
+from fastophys.pipelines.configs.demixing_configs import NMFConfig
+from fastophys.pipelines.subcellular.glutamate_calcium_spines import GlutamateCalciumSpinePipeline, NMF_JUST_HALS
+from fastophys.utils import torch_select_device
 
 def registration(run, channel, raw_path):
     """Registered array over the raw frames the run kept."""
     raw = tifffile.imread(raw_path)[np.load(run / "retained_frames.npy")]
-    return raw, masknmf.RigidRegistrationArray.from_hdf5(run / f"{channel}_moco.hdf5", input_movie=raw)
+    return raw, fastophys.RigidRegistrationArray.from_hdf5(run / f"{channel}_moco.hdf5", input_movie=raw)
 
 
 def main():
@@ -60,14 +60,14 @@ def main():
             open_.append(MotionCorrectionVis(reg, frame_timings=timings, mean_subtract=True))
 
         if args.viz in ("compression", "all"):
-            pmd = masknmf.CompressionArray.from_hdf5(run / f"pmd_{args.channel}.hdf5")
+            pmd = fastophys.CompressionArray.from_hdf5(run / f"pmd_{args.channel}.hdf5")
             # dense numpy, as in the notebook; the pipeline compressed the masked movie so masked-out pixels show in the residual
             moco = reg[:].cpu().numpy()
             open_.append(CompressionVis(moco, pmd, frame_timings=timings, device=device))
 
     if args.viz in ("demixing", "all"):
         demix_path = run / f"{args.channel}_{args.which}_demixing.hdf5"
-        res = masknmf.DemixingResults.from_hdf5(demix_path, device=device)
+        res = fastophys.DemixingResults.from_hdf5(demix_path, device=device)
         demix_timings = np.arange(res.shape[0]) / args.fps
         # the pass the pipeline ran on this file: ring model off (ring_model_start_pt > maxiter), so Demix adds no background
         nmf_config = (
@@ -90,7 +90,7 @@ def main():
         )
 
     if args.viz == "signals":
-        pmd = masknmf.CompressionArray.from_hdf5(run / f"pmd_{args.channel}.hdf5", device=device)
+        pmd = fastophys.CompressionArray.from_hdf5(run / f"pmd_{args.channel}.hdf5", device=device)
         signal_timings = np.arange(pmd.shape[0]) / args.fps
         open_.append(SingleSessionDemixingVis(pmd, frame_timings=signal_timings, device=device))
 

@@ -1,8 +1,8 @@
 import os
 import sys
 import sys
-import masknmf
-from masknmf import display
+import fastophys
+from fastophys import display
 import tifffile
 import torch
 import numpy as np
@@ -13,7 +13,7 @@ from typing import *
 import pathlib
 from pathlib import Path
 
-from masknmf.utils import display
+from fastophys.utils import display
 from datetime import datetime
 
 import argparse
@@ -30,17 +30,17 @@ def demix(data_path: str | Path,
     data_file = os.path.abspath(data_path)
     if not os.path.exists(data_file):
         raise ValueError(f"the path {data_file} does not seem to exist")
-    pmd_denoise = masknmf.CompressionArray.from_hdf5(data_path)
+    pmd_denoise = fastophys.CompressionArray.from_hdf5(data_path)
 
     # Generate a spatially filtered version of the PMD data
-    spatial_filt_pmd = masknmf.demixing.filters.spatial_filter_pmd(pmd_denoise,
+    spatial_filt_pmd = fastophys.demixing.filters.spatial_filter_pmd(pmd_denoise,
                                                        batch_size=frame_batch_size,
                                                        filter_sigma=spatial_hp_sigma,
                                                        device = device)
 
     display("Processing spatially-highpass filtered PMD array")
     device = 'cuda'
-    highpass_pmd_demixer = masknmf.demixing.signal_demixer.SignalDemixer(
+    highpass_pmd_demixer = fastophys.demixing.signal_demixer.SignalDemixer(
                                                     spatial_filt_pmd,
                                                     device=device,
                                                     frame_batch_size=frame_batch_size)
@@ -85,7 +85,7 @@ def demix(data_path: str | Path,
 
 
     device = 'cuda'
-    unfiltered_pmd_demixer = masknmf.demixing.signal_demixer.SignalDemixer(
+    unfiltered_pmd_demixer = fastophys.demixing.signal_demixer.SignalDemixer(
                                                     pmd_denoise,
                                                     device=device,
                                                     frame_batch_size=frame_batch_size)

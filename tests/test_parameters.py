@@ -13,8 +13,8 @@ from rendercanvas.offscreen import RenderCanvas
 import wgpu
 from wgpu.utils.imgui import ImguiRenderer
 
-from masknmf.pipelines import scraper
-from masknmf.visualization.imgui import parameters
+from fastophys.pipelines import scraper
+from fastophys.visualization.imgui import parameters
 
 
 SLUGS = sorted(scraper.pipeline_registry())
@@ -89,7 +89,7 @@ def test_load_restores_run_arguments_from_a_run_folders_config_json(tmp_path):
     pipeline.run_config = {"frame_rate": 7.5, "stop_after": "registration", "remove_intermediates": True}
     folder = pipeline.create_run_folder()
     pipeline.write_config()
-    logging.getLogger("masknmf").removeHandler(pipeline.log_handler)
+    logging.getLogger("fastophys").removeHandler(pipeline.log_handler)
     pipeline.log_handler.close()
 
     popup = parameters.Parameters(slug="two-photon-calcium")

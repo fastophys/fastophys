@@ -9,7 +9,7 @@ import pytest
 import scipy.ndimage
 from rendercanvas.offscreen import RenderCanvas
 
-from masknmf.visualization.rois import MARKED_COLOR, MASK_CUTOFF, FootprintContours, FootprintSet, outline, support, union
+from fastophys.visualization.rois import MARKED_COLOR, MASK_CUTOFF, FootprintContours, FootprintSet, outline, support, union
 
 SHAPE = (16, 16)
 COLORS = RED, BLUE, WHITE = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0), (1.0, 1.0, 1.0)
@@ -100,7 +100,7 @@ def test_outline_follows_the_pixel_edges_by_default():
 
 
 def test_smoothed_outline_of_a_disc_is_smooth_and_on_its_edge(monkeypatch):
-    monkeypatch.setattr("masknmf.visualization.rois.CONTOUR_SMOOTHING", 1.5)
+    monkeypatch.setattr("fastophys.visualization.rois.CONTOUR_SMOOTHING", 1.5)
     mask = disc(radius=6)
     (loop,) = loops_of(outline(*np.nonzero(mask)))
     exact = edge_midpoints(mask)

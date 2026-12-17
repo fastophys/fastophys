@@ -2190,7 +2190,7 @@ wheels = [
 ]
 
 [[package]]
-name = "masknmf"
+name = "fastophys"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
@@ -2251,7 +2251,7 @@ requires-dist = [
     { name = "imgui-bundle", specifier = "==1.92.801" },
     { name = "imgui-data-loader", specifier = ">=0.2.0" },
     { name = "jupyterlab" },
-    { name = "masknmf", extras = ["docs"], marker = "extra == 'dev'" },
+    { name = "fastophys", extras = ["docs"], marker = "extra == 'dev'" },
     { name = "matplotlib" },
     { name = "nbmake", marker = "extra == 'dev'" },
     { name = "networkx" },

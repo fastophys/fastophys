@@ -1,8 +1,8 @@
 import os
 import sys
 import sys
-import masknmf
-from masknmf import display
+import fastophys
+from fastophys import display
 import tifffile
 import torch
 import numpy as np
@@ -104,7 +104,7 @@ def run_motion_correction(bin_file_path: str | Path,
     max_deviation_rigid = [max_deviation_rigid_dim1, max_deviation_rigid_dim2]
 
 
-    pwrigid_strategy = masknmf.PiecewiseRigidMotionCorrector(
+    pwrigid_strategy = fastophys.PiecewiseRigidMotionCorrector(
         num_blocks=num_blocks,
         overlaps=overlaps,
         max_rigid_shifts=max_rigid_shifts,
@@ -113,7 +113,7 @@ def run_motion_correction(bin_file_path: str | Path,
     )
 
     pwrigid_strategy.compute_template(data)
-    moco_results = masknmf.RegistrationArray(data, pwrigid_strategy)
+    moco_results = fastophys.RegistrationArray(data, pwrigid_strategy)
 
 
     out_path = os.path.abspath(out_path)

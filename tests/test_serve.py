@@ -16,7 +16,7 @@ pytest.importorskip("uvicorn")
 sys.path.insert(0, str(Path(__file__).parent))
 from asgi_client import Browser, Lifespan, frame_of_size, get, request, ws_reply  # noqa: E402
 
-from masknmf.visualization.canvas_server import SESSION_KEY_HEADER, BrowserCanvas, CanvasServer, client_js, page_html  # noqa: E402
+from fastophys.visualization.canvas_server import SESSION_KEY_HEADER, BrowserCanvas, CanvasServer, client_js, page_html  # noqa: E402
 
 KEY = [(SESSION_KEY_HEADER.encode(), b"sesame")]
 
@@ -90,10 +90,10 @@ async def stream_launcher(server, served):
 def test_the_served_launcher_streams_frames_and_keeps_its_page_open():
     from rendercanvas.http import loop
 
-    from masknmf.launcher import ServedLauncher
+    from fastophys.launcher import ServedLauncher
 
     served = ServedLauncher(canvas=BrowserCanvas(size=(1000, 700), update_mode="continuous", max_fps=60.0), loop=loop)
-    server = CanvasServer(served, title="masknmf", waiting="Opening ...", host="127.0.0.1", port=0, key="sesame")
+    server = CanvasServer(served, title="fastophys", waiting="Opening ...", host="127.0.0.1", port=0, key="sesame")
     asyncio.run(stream_launcher(server, served))
 
 
@@ -107,8 +107,8 @@ def write_results(path, groups):
 
 
 def test_the_picker_lists_one_row_per_results_file_by_folder_newest_run_first(tmp_path, monkeypatch):
-    from masknmf.io import group_name_compression, group_name_demixing
-    from masknmf.visualization import results_picker
+    from fastophys.io import group_name_compression, group_name_demixing
+    from fastophys.visualization import results_picker
 
     stages = [group_name_compression(), group_name_demixing()]
     old = tmp_path / "mouse" / "fov1" / "20260101T000000_two-photon-calcium"
@@ -143,7 +143,7 @@ def test_the_picker_lists_one_row_per_results_file_by_folder_newest_run_first(tm
 
 
 def test_the_picker_tree_sorts_folders_by_number_and_lists_the_newest_files_on_top():
-    from masknmf.visualization.results_picker import ResultsFile, folder_tree, picker_html
+    from fastophys.visualization.results_picker import ResultsFile, folder_tree, picker_html
 
     files = [
         ResultsFile(f"/data/sweep/epochs_{n}/results.hdf5", f"sweep/epochs_{n}", f"epochs_{n}", ["compression"], 0, 1, float(n))
@@ -187,17 +187,47 @@ class SleepLauncher:
 
 
 def open_viewer(path, process, filepath_log=os.devnull):
-    from masknmf.visualization.results_picker import ViewerProcess, free_port
+    from fastophys.visualization.results_picker import ViewerProcess, free_port
 
     return ViewerProcess(id=7, path=str(path), port=free_port(), key="sesame", process=process, filepath_log=str(filepath_log), time_started=0.0)
 
 
-def test_the_picker_lists_and_opens_miniali_results_beside_masknmf_ones(tmp_path):
+def test_the_picker_lists_caiman_and_giant_results_and_keeps_its_folders_open(tmp_path):
+    import h5py
+    import numpy as np
+
+    from fastophys.io import group_name_demixing
+    from fastophys.visualization import results_picker
+
+    dir_run = tmp_path / "rec" / "20260101T000000_one-photon-calcium"
+    write_results(dir_run / "results.hdf5", [group_name_demixing()])
+    for name in ("caiman_cnmfe_results.hdf5", "fit.hdf5"):
+        (dir_run / "caiman").mkdir(exist_ok=True)
+        with h5py.File(dir_run / "caiman" / name, "w") as f:
+            f["estimates/C"] = np.zeros((3, 40))
+    with h5py.File(dir_run / "caiman" / "movie.hdf5", "w") as f:
+        f["mov"] = np.zeros((2, 4, 4))
+    (tmp_path / "rec" / "GIAnT" / "source_extraction").mkdir(parents=True)
+    with h5py.File(tmp_path / "rec" / "GIAnT" / "source_extraction" / "experiment_summary.h5", "w") as f:
+        f["Path1/sources/temporal/dF_ls"] = np.zeros((40, 1, 5))
+
+    files = results_picker.find_results(tmp_path)
+    assert sorted((f.folder, f.pipeline, f.name, f.stages) for f in files) == [
+        ("rec", "one-photon-calcium", "results.hdf5", ["demixing"]),
+        ("rec/20260101T000000_one-photon-calcium/caiman", "caiman", "caiman_cnmfe_results.hdf5", ["caiman: 3 components"]),
+        ("rec/20260101T000000_one-photon-calcium/caiman", "caiman", "fit.hdf5", ["caiman: 3 components"]),
+        ("rec/GIAnT/source_extraction", "giant", "experiment_summary.h5", ["GIAnT-MATLAB: 5 sources, 40 frames"]),
+    ]
+    page = results_picker.picker_html(str(tmp_path), files)
+    assert "localStorage.setItem(KEY_OPEN" in page and "folder.addEventListener('toggle', saveOpen)" in page
+
+
+def test_the_picker_lists_and_opens_miniali_results_beside_fastophys_ones(tmp_path):
     import h5py
     from test_adapter_sources import write_miniali_file, write_miniali_split
 
-    from masknmf.io import group_name_demixing
-    from masknmf.visualization import results_picker
+    from fastophys.io import group_name_demixing
+    from fastophys.visualization import results_picker
 
     write_results(tmp_path / "rec" / "20260101T000000_one-photon-culture" / "results.hdf5", [group_name_demixing()])
     (tmp_path / "Analysis" / "rec").mkdir(parents=True)
@@ -263,8 +293,8 @@ async def picker_requests(server, path):
 
 
 def test_the_picker_starts_a_viewer_process_per_pick_and_stops_it(tmp_path):
-    from masknmf.io import group_name_demixing
-    from masknmf.visualization.results_picker import PickerServer
+    from fastophys.io import group_name_demixing
+    from fastophys.visualization.results_picker import PickerServer
 
     write_results(tmp_path / "mouse" / "results.hdf5", [group_name_demixing()])
     server = PickerServer(tmp_path, options=[], launch_viewer=SleepLauncher(), host="127.0.0.1", port=0)
@@ -309,7 +339,7 @@ async def relay_exited(server):
 
 
 def test_the_picker_relays_a_viewers_websocket_and_says_why_one_exited(tmp_path):
-    from masknmf.visualization.results_picker import PickerServer
+    from fastophys.visualization.results_picker import PickerServer
 
     server = PickerServer(tmp_path, options=[], launch_viewer=None, host="127.0.0.1", port=0)
     viewer = server.viewers[7] = open_viewer(tmp_path / "results.hdf5", FakeProcess())
@@ -325,13 +355,13 @@ def test_the_picker_relays_a_viewers_websocket_and_says_why_one_exited(tmp_path)
 @pytest.mark.parametrize(
     "cmdline",
     [
-        ["/env/bin/python", "-m", "masknmf.cli", "serve", "results.hdf5", "--port", "8811"],
-        ["/env/bin/python", "/env/bin/masknmf", "serve", "results.hdf5", "--port", "8811"],
-        [str(Path("env") / "Scripts" / "masknmf.exe"), "serve", "results.hdf5", "--port", "8811"],
+        ["/env/bin/python", "-m", "fastophys.cli", "serve", "results.hdf5", "--port", "8811"],
+        ["/env/bin/python", "/env/bin/fastophys", "serve", "results.hdf5", "--port", "8811"],
+        [str(Path("env") / "Scripts" / "fastophys.exe"), "serve", "results.hdf5", "--port", "8811"],
     ],
 )
-def test_serving_port_reads_each_way_masknmf_serve_starts(cmdline):
-    from masknmf import cli
+def test_serving_port_reads_each_way_fastophys_serve_starts(cmdline):
+    from fastophys import cli
 
     assert cli.serving_port(cmdline=cmdline) == 8811
     assert cli.serving_port(cmdline=[*cmdline[:-2], "--kill", "8811"]) is None

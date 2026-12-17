@@ -7,8 +7,8 @@ import pytest
 from imgui_bundle import imgui
 from rendercanvas.offscreen import RenderCanvas
 
-from masknmf import launcher
-from masknmf.visualization.imgui import scale
+from fastophys import launcher
+from fastophys.visualization.imgui import scale
 
 DESKTOP_SCALE = scale.desktop_scale.__wrapped__  # the settings fixture replaces scale.desktop_scale
 
@@ -20,7 +20,7 @@ def settings(tmp_path, monkeypatch):
     monkeypatch.setattr(scale, "FILEPATH_SETTINGS", tmp_path / "settings.json")
     monkeypatch.setattr(scale, "SIZE", scale.Size())
     monkeypatch.setattr(scale, "desktop_scale", lambda: 2.0)
-    monkeypatch.delenv("MASKNMF_UI_SCALE", raising=False)
+    monkeypatch.delenv("FASTOPHYS_UI_SCALE", raising=False)
     return tmp_path / "settings.json"
 
 
@@ -97,7 +97,7 @@ def test_a_resized_edge_window_keeps_its_new_size():
 def test_initial_size_takes_the_env_over_the_saved_and_clamps(settings, monkeypatch):
     settings.write_text(json.dumps({"ui_scale": 1.5, "text_size": 9}))
     assert scale.initial_size() == scale.Size(ui_scale=1.5, text_size=scale.RANGE_TEXT[1])
-    monkeypatch.setenv("MASKNMF_UI_SCALE", "3")
+    monkeypatch.setenv("FASTOPHYS_UI_SCALE", "3")
     assert scale.initial_size().ui_scale == 3.0
 
 

@@ -1,4 +1,4 @@
-"""masknmf run: the log file a run leaves and the log level it runs at."""
+"""fastophys run: the log file a run leaves and the log level it runs at."""
 
 import json
 import logging
@@ -11,8 +11,8 @@ import numpy as np
 import pytest
 import tifffile
 
-from masknmf import cli, pipelines
-from masknmf.pipelines._base import BasePipeline
+from fastophys import cli, pipelines
+from fastophys.pipelines._base import BasePipeline
 
 
 class FolderPipeline(BasePipeline):
@@ -33,9 +33,9 @@ class FolderPipeline(BasePipeline):
     def run(self, data: np.ndarray | None = None, frame_rate: float = 1.0, fail: bool = False) -> Path:
         self.run_config = {"frame_rate": frame_rate}
         folder = self.create_run_folder()
-        logging.getLogger("masknmf").debug("a debug line")
-        logging.getLogger("masknmf").info("an info line")
-        logging.getLogger("masknmf").warning("a warning line")
+        logging.getLogger("fastophys").debug("a debug line")
+        logging.getLogger("fastophys").info("an info line")
+        logging.getLogger("fastophys").warning("a warning line")
         # the stub pipeline fails on a five frame movie
         if fail or (data is not None and data.shape[0] == 5):
             raise RuntimeError("the run broke")
@@ -47,10 +47,10 @@ def folder_pipeline(monkeypatch):
     monkeypatch.setattr(pipelines, "FolderPipeline", FolderPipeline, raising=False)
     monkeypatch.setattr(pipelines, "__all__", [*pipelines.__all__, "FolderPipeline"])
     yield
-    for handler in [h for h in logging.getLogger("masknmf").handlers if isinstance(h, logging.FileHandler)]:
-        logging.getLogger("masknmf").removeHandler(handler)
+    for handler in [h for h in logging.getLogger("fastophys").handlers if isinstance(h, logging.FileHandler)]:
+        logging.getLogger("fastophys").removeHandler(handler)
         handler.close()
-    logging.getLogger("masknmf").setLevel(logging.INFO)
+    logging.getLogger("fastophys").setLevel(logging.INFO)
 
 
 def test_a_failed_run_keeps_its_log_where_its_folder_was(folder_pipeline, tmp_path):
@@ -107,7 +107,7 @@ def test_a_run_records_its_command_device_and_end(folder_pipeline, tmp_path):
     cli.main(["run", "--pipeline", "folder", "--output-folder", str(tmp_path)])
     folder, = tmp_path.iterdir()
     run = json.loads((folder / "config.json").read_text())["run"]
-    assert run["command"].startswith("masknmf run --pipeline folder --output-folder ") and str(tmp_path) in run["command"]
+    assert run["command"].startswith("fastophys run --pipeline folder --output-folder ") and str(tmp_path) in run["command"]
     assert run["device"] in ("cpu", "cuda") and run["status"] == "done"
     assert run["finished"] >= run["started"] and run["seconds"] >= 0
 
@@ -149,7 +149,7 @@ def test_a_config_reruns_on_the_movie_it_recorded_when_none_is_given(folder_pipe
     tifffile.imwrite(movie, np.zeros((2, 8, 8), dtype=np.uint16))
     cli.main(["run", "--pipeline", "folder", str(movie), "--output-folder", str(tmp_path / "out")])
     first, = (tmp_path / "out").iterdir()
-    assert f"open it with: masknmf {cli.format_command(['view', str(first), '--raw', str(movie)])}" in capsys.readouterr().out
+    assert f"open it with: fastophys {cli.format_command(['view', str(first), '--raw', str(movie)])}" in capsys.readouterr().out
 
     cli.main(["run", "--config", str(first / "config.json")])
     second, = (p for p in tmp_path.iterdir() if p.is_dir() and p.name != "out")

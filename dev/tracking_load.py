@@ -4,7 +4,7 @@ import glob
 
 import h5py
 
-from masknmf.multisession import RoicatTrackingResults
+from fastophys.multisession import RoicatTrackingResults
 
 FOLDER = "X:/data/yu/multiDay_population_imaging/tracking/roicat_tracking_take1"
 # None takes the files the tracking recorded; a glob is matched to the sessions by roi count
