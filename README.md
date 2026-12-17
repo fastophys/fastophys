@@ -1,11 +1,11 @@
-# FastOphysLib
+# FastOphys
 
-[**Installation**](https://github.com/apasarkar/FastOphysLib#Installation) |
-[**API**](https://github.com/apasarkar/FastOphysLib#API) |
-[**Data Formats**](https://github.com/apasarkar/FastOphysLib#examples) |
-[**Paper**](https://github.com/apasarkar/FastOphysLib#Paper) |
+[**Installation**](https://github.com/fastophys/fastophys#Installation) |
+[**API**](https://github.com/fastophys/fastophys#API) |
+[**Data Formats**](https://github.com/fastophys/fastophys#examples) |
+[**Paper**](https://github.com/fastophys/fastophys#Paper) |
 
-PyTorch implementation of the FastOphysLib framework for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
+PyTorch implementation of the FastOphys library for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
 - Motion Correction
 - Compression and Denoising
 - Signal Demixing
@@ -19,12 +19,12 @@ Tests are run against Python 3.12 and 3.13, on Linux and Windows using `pip` and
 
 Until the package is published to PyPI, you have a few options to download the software:
 1. `git clone` (recommended)
-2. Download directly from [GitHub (code -> Download ZIP)](https://github.com/apasarkar/FastOphysLib)
-3. Install directly from a branch (see [Skip the cloning step](https://github.com/apasarkar/FastOphysLib#skip-the-cloning-step))
+2. Download directly from [GitHub (code -> Download ZIP)](https://github.com/fastophys/fastophys)
+3. Install directly from a branch (see [Skip the cloning step](https://github.com/fastophys/fastophys#skip-the-cloning-step))
 
 ```bash
-git clone https://github.com/apasarkar/FastOphysLib.git
-cd FastOphysLib
+git clone https://github.com/fastophys/fastophys.git
+cd fastophys
 ```
 
 ### pip
@@ -54,9 +54,9 @@ If your environment is already set up, you can skip the cloning step and install
 
 ```bash
 # with standard venvs 
-$ pip install git+https://github.com/apasarkar/FastOphysLib.git@main
+$ pip install git+https://github.com/fastophys/fastophys.git@main
 # or with UV
-$ uv pip install git+https://github.com/apasarkar/FastOphysLib.git@main
+$ uv pip install git+https://github.com/fastophys/fastophys.git@main
 
 Installed 1 package in 0.63ms
  - fastophys==0.1.0 
