@@ -1,11 +1,11 @@
-# FastOphysLib
+# FastOphys
 
 [**Installation**](https://github.com/apasarkar/FastOphysLib#Installation) |
 [**API**](https://github.com/apasarkar/FastOphysLib#API) |
 [**Data Formats**](https://github.com/apasarkar/FastOphysLib#examples) |
 [**Paper**](https://github.com/apasarkar/FastOphysLib#Paper) |
 
-PyTorch implementation of the FastOphysLib framework for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
+PyTorch implementation of the FastOphys library for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
 - Motion Correction
 - Compression and Denoising
 - Signal Demixing
