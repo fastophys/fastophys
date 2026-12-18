@@ -1,15 +1,40 @@
-# FastOphys
+<h1 align="center">FastOphys</h1>
 
-[**Installation**](https://github.com/fastophys/fastophys#Installation) |
-[**API**](https://github.com/fastophys/fastophys#API) |
-[**Data Formats**](https://github.com/fastophys/fastophys#examples) |
-[**Paper**](https://github.com/fastophys/fastophys#Paper) |
+<p align="center">
+  <em>GPU-accelerated analysis of calcium, voltage and glutamate imaging, from raw movie to curated signals.</em>
+</p>
 
-PyTorch implementation of the FastOphys library for {calcium, voltage, glutamate} imaging analysis. Supports GPU-accelerated:
-- Motion Correction
-- Compression and Denoising
-- Signal Demixing
-- High-performance visualization
+<p align="center">
+  <a href="#installation"><strong>Installation</strong></a> ·
+  <a href="cli_usage.md"><strong>Command line</strong></a> ·
+  <a href="notebooks"><strong>Notebooks</strong></a> ·
+  <a href="#data-formats"><strong>Data formats</strong></a> ·
+  <a href="#paper"><strong>Paper</strong></a>
+</p>
+
+<p align="center">
+  <img alt="Python 3.11 to 3.13" src="https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue">
+  <img alt="PyTorch" src="https://img.shields.io/badge/PyTorch-CUDA-ee4c2c">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/fastophys/fastophys"></a>
+  <a href="https://www.biorxiv.org/content/10.1101/2023.09.14.557777v1"><img alt="bioRxiv" src="https://img.shields.io/badge/bioRxiv-2023.09.14.557777-b31b1b"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/viewer_demixing.gif" width="800" alt="The fastophys viewer: select, merge and delete signals, draw an ROI and re-demix in place">
+</p>
+
+| | |
+|---|---|
+| **Motion correction** | rigid and piecewise-rigid registration on the GPU |
+| **Compression and denoising** | blockwise randomized SVD with a self-supervised temporal denoiser |
+| **Signal demixing** | multipass detection and demixing of overlapping signals |
+| **Visualization** | raw, denoised and residual movies side by side; merge, delete, draw ROIs and re-demix in place |
+
+```bash
+uv pip install git+https://github.com/fastophys/fastophys.git@main
+fastophys run --pipeline two-photon-calcium --help
+fastophys view RESULTS.hdf5
+```
 
 ## Installation
  
