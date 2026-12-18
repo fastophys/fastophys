@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/viewer_demixing.gif" width="800" alt="The fastophys viewer: select, merge and delete signals, draw an ROI and re-demix in place">
+  <img src="docs/images/viewer_demixing.gif" width="100%" alt="The fastophys viewer: select, merge and delete signals, draw an ROI and re-demix in place">
 </p>
 
 | | |
