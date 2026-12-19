@@ -5,7 +5,7 @@ build-backend = "flit_core.buildapi"
 [project]
 name = "fastophys"
 version = "0.1.0"
-description = "FastOphysLib pipeline for motion correction, denoising, compression, and demixing of functional neuroimaging data"
+description = "FastOphys pipeline for motion correction, denoising, compression, and demixing of functional neuroimaging data"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11, <3.14"  # ">=3.10"
@@ -68,6 +68,6 @@ server = ["uvicorn>=0.30", "websockets>=15", "av>=14"]
 fastophys = "fastophys.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/apasarkar/FastOphysLib"
-Repository = "https://github.com/apasarkar/FastOphysLib"
-Issues = "https://github.com/apasarkar/FastOphysLib/issues"
+Homepage = "https://github.com/fastophys/fastophys"
+Repository = "https://github.com/fastophys/fastophys"
+Issues = "https://github.com/fastophys/fastophys/issues"
