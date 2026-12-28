@@ -337,7 +337,9 @@ class MultiSessionDemixingVis:
         self._ndw.figure.set_imgui_right_click(SourceRightClickMenu(self._panel_choices, self._set_source))
         # wgpu's imgui renderer drops keys missing from its KEY_MAP, which leaves out [ and ] (page back / next)
         renderer = self._ndw.figure.imgui_renderer
-        renderer.KEY_MAP = {**renderer.KEY_MAP, "[": imgui.Key.left_bracket, "]": imgui.Key.right_bracket}
+        renderer.KEY_MAP = {
+            **renderer.KEY_MAP, "[": imgui.Key.left_bracket, "]": imgui.Key.right_bracket, " ": imgui.Key.space
+        }
 
         for subplot in self._ndw.figure:
             subplot.tooltip.enabled = False
@@ -876,6 +878,8 @@ class MultiSessionDemixingVis:
             self._shift_sessions(-len(self._panel_names))
         if pressed(MULTISESSION["page_next"]):
             self._shift_sessions(len(self._panel_names))
+        if pressed(MULTISESSION["play"]):
+            self._toggle_play()
         if pressed(MULTISESSION["contours"]):
             self._set_contours(not self._show_contours)
         if pressed(MULTISESSION["follow"]):
@@ -893,6 +897,13 @@ class MultiSessionDemixingVis:
                 self.select_cluster(None)
         if pressed(MULTISESSION["keybinds"]):
             self._keybinds_open = not self._keybinds_open
+
+    def _toggle_play(self):
+        """Play or pause the movie, as the play and pause buttons under the panels do."""
+        sliders = self._ndw._sliders_ui
+        sliders._playing[self.reference_range_timeaxis] = not sliders._playing[self.reference_range_timeaxis]
+        # 0 lets the next frame advance at once, as the play button does
+        sliders._last_frame_time[self.reference_range_timeaxis] = 0
 
     def _draw_side_panel(self):
         """
