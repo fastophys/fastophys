@@ -23,6 +23,7 @@ from fastophys.demixing.demixing_arrays import (
 from fastophys.demixing.demixing_results import DemixingResults
 from fastophys.demixing.initialization_results import InitializationResults
 from fastophys.demixing.despeckle import despeckle
+from fastophys.demixing.debug import DemixingDebug, FATES, compare_to_seeds
 
 from .demixing_utils import (
     construct_graph_from_sparse_tensor,
@@ -616,6 +617,7 @@ def process_custom_signals(
         c: torch.Tensor | None = None,
         c_nonneg: bool = True,
         blocks=None,
+        kept_columns: list | None = None,
 ) -> tuple[
     InitializationResults
 ]:
@@ -632,6 +634,8 @@ def process_custom_signals(
         device (str): either 'cpu' or 'cuda'. Passed directly to pytorch "to" function for tensors to place data
             on the correct device.
         order (str): order in which 3d data is reshaped to 2d
+        kept_columns (list | None): the columns of a that are kept, those whose fitted trace is not zero, are
+            appended to this list
     """
     device = v.device
 
@@ -672,6 +676,8 @@ def process_custom_signals(
 
     c_norm = torch.linalg.norm(c, dim=0)
     nonzero_dim1 = torch.nonzero(c_norm).squeeze(1)
+    if kept_columns is not None:
+        kept_columns.append(nonzero_dim1)
 
     # Only keep the good indices, based on nonzero_dim1
     c_torch = torch.index_select(c, 1, nonzero_dim1)
@@ -911,7 +917,8 @@ def _pair_intersection_counts(sig, pix, rows, cols, num_neural_signals, num_pixe
 
 
 def _compute_indices_to_merge(a, standard_correlation_image, merge_correlation_threshold,
-                              merge_overlap_threshold, frame_batch_size=200):
+                              merge_overlap_threshold, frame_batch_size=200, overlap_fractions=None):
+    """Pairs of signals to merge. The smaller overlap fraction of each pair is appended to the list overlap_fractions."""
     fov_height, fov_width = standard_correlation_image.shape[1:]
     rows, cols = _dilated_overlap_pairs(a, fov_height, fov_width)
     if rows.numel() == 0:
@@ -924,6 +931,8 @@ def _compute_indices_to_merge(a, standard_correlation_image, merge_correlation_t
     totals = sizes.clamp_min(1).float()            # same as the original "0 -> 1" fix
     good = (overlap / totals[rows] > merge_overlap_threshold) & \
            (overlap / totals[cols] > merge_overlap_threshold)
+    if overlap_fractions is not None:
+        overlap_fractions.extend((overlap / torch.maximum(totals[rows], totals[cols]))[good].tolist())
     return rows[good], cols[good]
 
 def get_local_correlation_structure(
@@ -1715,7 +1724,9 @@ def superpixel_init(
         min_peak_distance: int = 3,
         a: SparseCOOTensor | None = None,
         c: torch.Tensor | None = None,
-        frame_batch_size: int = 200
+        frame_batch_size: int = 200,
+        candidate_traces: list | None = None,
+        seeded_columns: list | None = None
 ) -> tuple[
     SparseCOOTensor,
     SparseCOOTensor | None,
@@ -1738,6 +1749,9 @@ def superpixel_init(
         a (torch.sparse_coo_tensor): shape (fov_height*fov_width, K) where K is the number of neurons
         c (torch.tensor): shape (T, K) where T is the number of time points, K is number of neurons
         frame_batch_size: maximum number of frames that will be loaded into GPU/CPU ram at a time
+        candidate_traces (list | None): the (frames, candidates) traces that successive projection compares are
+            appended to this list
+        seeded_columns (list | None): the columns of those traces that become seeds are appended to this list
 
     Returns:
         a (torch.sparse_coo_tensor): Shape (fov_height*fov_width, K) where fov_height, fov_width are the FOV dimensions and K is the number of signals identified
@@ -1773,6 +1787,8 @@ def superpixel_init(
                                            a=a,
                                            c=c,
                                            frame_batch_size=frame_batch_size)
+    if candidate_traces is not None:
+        candidate_traces.append(c_ini)
     ## cut image into small parts to find pure superpixels ##
     height_num = int(np.ceil(dims[0] / patch_size[0]))
     width_num = int(np.ceil(dims[1] / patch_size[1]))
@@ -1797,6 +1813,8 @@ def superpixel_init(
                 pure_pix.append(unique_pix_temp[pure_pix_temp])
     pure_pix = torch.hstack(pure_pix)
     pure_pix = torch.unique(pure_pix)
+    if seeded_columns is not None:
+        seeded_columns.append(pure_pix - 1)
 
     if not first_init_flag:
         a_newpass, c_newpass = prepare_iteration_uv(
@@ -1972,6 +1990,8 @@ def merge_components(
         merge_overlap_thr=0.6,
         frame_batch_size: int = 300,
         plot_en=False,
+        merged_groups: list | None = None,
+        merged_pairs: list | None = None,
 ) -> tuple[
     SparseCOOTensor,
     torch.Tensor,
@@ -1994,6 +2014,9 @@ def merge_components(
         merge_overlap_thr (float): :scalar between 0 and 1
             overlap ratio threshold for two corr images (default 0.6)
         plot_en (bool) Whether or not to plot the results. This is useful for development, not production (TODO: Check what things need to be moved to CPU for this)
+        merged_groups (list | None): the groups of signal indices that merge are appended to this list
+        merged_pairs (list | None): (index, index, overlap fraction, trace correlation) of every pair that passed
+            both merge thresholds are appended to this list
     Returns:
         a (torch.sparse_coo_tensor). Shape (pixels, number of signals). New spatial components for demixing
         c (torch.tensor): Shape (frames, number of signals). New temporal components for demixing
@@ -2001,11 +2024,13 @@ def merge_components(
         standard_correlation_image (StandardCorrelationImages): Updated correlation images
     """
     device = c.device
+    overlap_fractions = []
     row_comps, col_comps = _compute_indices_to_merge(a,
                                                      standard_correlation_image,
                                                      merge_corr_thr,
                                                      merge_overlap_thr,
-                                                     frame_batch_size)
+                                                     frame_batch_size,
+                                                     overlap_fractions)
 
 
     if row_comps.numel() > 0 and col_comps.numel() > 0:
@@ -2026,7 +2051,12 @@ def merge_components(
                     standard_correlation_image[comp].cpu().numpy(),
                     ini=False,
                 )
+        if merged_pairs is not None:
+            for i, j, fraction in zip(row_comps.tolist(), col_comps.tolist(), overlap_fractions):
+                merged_pairs.append((i, j, fraction, float(torch.corrcoef(c[:, [i, j]].T)[0, 1])))
         a, c = merge_signal_groups(a, c, comps)
+        if merged_groups is not None:
+            merged_groups.extend(comps)
 
         standard_correlation_image.temporal_demixed = c
     return a, c, a.bool(), standard_correlation_image
@@ -2274,6 +2304,8 @@ class SignalProcessingState(ABC):
 
         self._pixel_batch_size = pixel_batch_size
         self._frame_batch_size = frame_batch_size
+        # the SignalDemixer's DemixingDebug when it was made with debug=True
+        self.debug: DemixingDebug | None = None
 
     @property
     def pixel_batch_size(self):
@@ -2337,6 +2369,7 @@ class SignalDemixer:
             a: SparseCOOTensor | None = None,
             c: torch.Tensor | None = None,
             factorized_ring_term: tuple[torch.tensor, torch.tensor] | None = None,
+            debug: bool = False,
     ):
         """
         A class to manage the state and execution of the FastOphysLib demixing pipeline
@@ -2356,6 +2389,8 @@ class SignalDemixer:
             c (torch.Tensor | None): Shape (frames, signals). Temporal footprints matching ``a``
             factorized_ring_term (tuple[torch.tensor, torch.tensor] | None): Fluctuating background from a
                 previous demixing pass, carried into the initialization
+            debug (bool): Record in ``self.debug`` what each pass seeded, merged and deleted, see DemixingDebug.
+                Computes two more correlation images per seeding; the results are the same
         """
         self.device = device
         self.pmd_obj = pmd_array
@@ -2375,6 +2410,8 @@ class SignalDemixer:
             frame_batch_size=frame_batch_size,
             factorized_ring_term=factorized_ring_term,
         )
+        self.debug = DemixingDebug() if debug else None
+        self._state.debug = self.debug
 
     @classmethod
     def from_results(
@@ -2384,6 +2421,7 @@ class SignalDemixer:
             frame_batch_size: int = 5000,
             drop: Sequence[int] | None = None,
             merge_indices: Sequence[Sequence[int]] = (),
+            debug: bool = False,
     ) -> "SignalDemixer":
         """
         Resume demixing from saved results: the signals and fluctuating background become the starting point of the
@@ -2393,6 +2431,7 @@ class SignalDemixer:
             drop (Sequence[int] | None): indices of signals to leave out of the resumed pass
             merge_indices (Sequence[Sequence[int]]): disjoint groups of signal indices; each group enters the
                 resumed pass as one signal, its rank-1 fit, placed after the signals that were not merged
+            debug (bool): as in __init__
         """
         if results.factorized_background_term1 is not None and results.factorized_background_term2 is not None:
             ring_term = (results.factorized_background_term1.to(device), results.factorized_background_term2.to(device))
@@ -2430,6 +2469,7 @@ class SignalDemixer:
             a=a,
             c=c,
             factorized_ring_term=ring_term,
+            debug=debug,
         )
 
     @property
@@ -2438,6 +2478,7 @@ class SignalDemixer:
 
     @state.setter
     def state(self, new_state: SignalProcessingState):
+        new_state.debug = self.debug
         self._state = new_state
 
     @property
@@ -2670,6 +2711,7 @@ class InitializingState(SignalProcessingState):
                 sign = sign
             )
             self._th = mad_threshold
+        candidate_traces, seeded_columns = ([], []) if self.debug is not None else (None, None)
         (
             self._init_results
         ) = superpixel_init(
@@ -2684,10 +2726,45 @@ class InitializingState(SignalProcessingState):
             min_peak_distance=min_peak_distance,
             a=self.a,
             c=self.c,
-            frame_batch_size=self.frame_batch_size
+            frame_batch_size=self.frame_batch_size,
+            candidate_traces=candidate_traces,
+            seeded_columns=seeded_columns
         )
+        if self.debug is not None:
+            self._record_seeding(mad_threshold, mad_correlation_threshold, min_peak_distance, residual_threshold,
+                                 detrender, sign, patch_size, candidate_traces, seeded_columns)
         if self._init_results is None:
             raise NoSignalsDetectedError("No Signals passed correlation threshold. Lower the threshold or verify input data quality.")
+
+    def _record_seeding(self, mad_threshold: int, mad_correlation_threshold: float, min_peak_distance: int,
+                        residual_threshold: float, detrender: SplineDetrenderBase | None, sign: str,
+                        patch_size: tuple[int, int], candidate_traces: list[torch.Tensor],
+                        seeded_columns: list[torch.Tensor]):
+        """Give self.debug the image the seeds came from, two variants of it and the candidate seeds."""
+        images = {"correlation_image": np.asarray(self._curr_corr_image)}
+        ring_term = (None, None)
+        if self.factorized_ring_term is not None and all(torch.count_nonzero(term) > 0 for term in self.factorized_ring_term):
+            ring_term = self.factorized_ring_term
+        for name, used_detrender, noise in (
+                ("correlation_image_no_detrender", None, self.robust_noise_term),
+                ("correlation_image_no_noise_term", detrender, torch.zeros_like(self.robust_noise_term)),
+        ):
+            images[name] = np.asarray(get_local_correlation_structure(
+                self.spatial_compressed, self.v, self.shape, mad_threshold, noise, batch_size=self.pixel_batch_size,
+                a=self.a, c=self.c, fluctuating_background_term1=ring_term[0],
+                fluctuating_background_term2=ring_term[1], detrender=used_detrender, sign=sign))
+        candidates, is_seeded = np.empty((0, 2), dtype=np.int64), np.empty(0, dtype=bool)
+        traces = torch.empty((self.v.shape[1], 0), device=self.device)
+        if self._init_results is not None:
+            candidates = np.argwhere(self._init_results.nmf_seed_map > 0)
+            # the seed map holds each candidate's column in candidate_traces, counted from 1
+            columns = torch.as_tensor(self._init_results.nmf_seed_map[tuple(candidates.T)] - 1, device=self.device)
+            traces = candidate_traces[0][:, columns.long()]
+            # pure_nmf_seed_map would not do: it also covers a dropped candidate that lies on a seed's superpixel
+            is_seeded = torch.isin(columns.long(), seeded_columns[0]).cpu().numpy()
+        images |= compare_to_seeds(traces, candidates, is_seeded, patch_size)
+        self.debug.record_seeding(images, candidates, is_seeded, mad_correlation_threshold=mad_correlation_threshold,
+                                  residual_threshold=residual_threshold, min_peak_distance=min_peak_distance)
 
     def _initialize_signals_custom(
             self,
@@ -2786,14 +2863,18 @@ class InitializingState(SignalProcessingState):
                 raise ValueError(f"baseline estimate should either be flattened (1D) or 2D. "
                                  f"Input has {baseline_estimate.ndim} dimensions")
 
+        kept_columns = [] if self.debug is not None and self.a is None else None
         init_results = process_custom_signals(
             processed_spatial_tensor,
             self.spatial_compressed,
             self.v,
             b=baseline_estimate,
             c=temporal_footprints,
-            c_nonneg=c_nonneg
+            c_nonneg=c_nonneg,
+            kept_columns=kept_columns
         )
+        if kept_columns is not None:
+            self.debug.record_given(processed_spatial_tensor, kept_columns[0].cpu().numpy(), self.fov_width)
         if self.a is not None:
             init_results = append_signals(self.a, self.c, init_results, self.spatial_compressed, self.v)
         self._init_results = init_results
@@ -3314,6 +3395,8 @@ class DemixingState(SignalProcessingState):
                 "zero a!",
                 plot_en,
             )
+            if self.debug is not None:
+                self.debug.record_deletion(temp.cpu().numpy() == 0, np.full(temp.numel(), FATES.index("deleted: empty footprint")))
             logger.debug(f"new shape of a is {self.a.shape}")
             self.update_hals_scheduler()
 
@@ -3350,6 +3433,8 @@ class DemixingState(SignalProcessingState):
                 "zero c!",
                 plot_en,
             )
+            if self.debug is not None:
+                self.debug.record_deletion(temp.cpu().numpy() == 0, np.full(temp.numel(), FATES.index("deleted: zero trace")))
             self.update_hals_scheduler()
 
     def reassign_background_to_signal(self,
@@ -3562,6 +3647,10 @@ class DemixingState(SignalProcessingState):
         self.compute_residual_correlation_image()
         indices_to_keep = self._flag_components_for_deletion(corr_th_del,
                                                              min_brightness)
+        if self.debug is not None:
+            _, brightness = fastophys.demixing.demixing_utils.brightness_order(self.a, self.c)
+            is_kept = np.isin(np.arange(self.a.shape[1]), indices_to_keep.cpu().numpy())
+            self.debug.record_support_check(is_kept, brightness.cpu().numpy(), min_brightness)
         if indices_to_keep.shape[0] < self.a.shape[1]:
             self.a = csr_index_select_cols(self.a, indices_to_keep)
             self.mask_ab = csr_index_select_cols(self.mask_ab, indices_to_keep)
@@ -3578,6 +3667,8 @@ class DemixingState(SignalProcessingState):
             self.residual_correlation_image,
             self.frame_batch_size
         )
+        if self.debug is not None:
+            self.debug.record_support(self.a, brightness[torch.as_tensor(is_kept, device=brightness.device)].cpu().numpy())
 
         self.residual_correlation_image = None
 
@@ -3621,6 +3712,7 @@ class DemixingState(SignalProcessingState):
 
 
     def merge_signals(self, merge_corr_thr, merge_overlap_thr, plot_en):
+        merged_groups, merged_pairs = [], [] if self.debug is not None else None
         (
             self.a,
             self.c,
@@ -3634,7 +3726,11 @@ class DemixingState(SignalProcessingState):
             merge_overlap_thr=merge_overlap_thr,
             frame_batch_size=self.frame_batch_size,
             plot_en=plot_en,
+            merged_groups=merged_groups,
+            merged_pairs=merged_pairs,
         )
+        if self.debug is not None:
+            self.debug.record_merge(merged_groups, merged_pairs)
 
     def demix(
             self,
@@ -3712,6 +3808,9 @@ class DemixingState(SignalProcessingState):
             self.detrender.to(self.device)
 
         self.precompute_quantities()
+        if self.debug is not None:
+            self.debug.start_nmf(self.a, self.fov_width, c=self.c, merge_threshold=merge_threshold,
+                                 merge_overlap_threshold=merge_overlap_threshold)
         self.W = RingModel(
             self.shape[0], self.shape[1], ring_radius, self.device
         )
@@ -3753,6 +3852,8 @@ class DemixingState(SignalProcessingState):
 
         background_enabled: bool = False
         for iters in progress(range(maxiter), desc="demixing"):
+            if self.debug is not None:
+                self.debug.iteration = iters + 1
             self.static_baseline_update()
 
             if ring_model_start_pt is not None and iters >= ring_model_start_pt:
@@ -3867,6 +3968,8 @@ class DemixingState(SignalProcessingState):
             detrender=self.detrender,
             sign=sign
         )
+        if self.debug is not None:
+            self.debug.record_end(np.asarray(self._curr_corr_image), self.a, self.c, self.factorized_ring_term)
 
         self._results = DemixingResults(
             (self.num_frames, self.fov_height, self.fov_width),

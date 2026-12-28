@@ -11,6 +11,9 @@ from fastophys.pipelines.configs.demixing_configs import (NMFConfig, CustomInitC
                                                         CompressedFilterConfigs, SinglepassDemixingConfig,
                                                         MultipassDemixingConfig, MultipassDemixingConfigs)
 
+from fastophys.demixing.debug import GROUP as DEBUG_GROUP
+from fastophys.utils._serialization import save_dict
+
 from typing import *
 import numpy as np
 from pathlib import Path
@@ -175,7 +178,8 @@ class OnePhotonCalciumPipeline(BasePipeline):
             remove_intermediates: bool = False,
             compute_raw_correlation: bool = False,
             stop_after: Literal["registration", "compression", "demixing"] = "demixing",
-            resume: str | Path | None = None) -> Path:
+            resume: str | Path | None = None,
+            debug: bool = False) -> Path:
         """
         Motion corrects, compresses (with denoising) and demixes a 1p movie
         Args:
@@ -194,6 +198,10 @@ class OnePhotonCalciumPipeline(BasePipeline):
                 data instead of estimating one, and with compress_config "skip" its compression is reused too.
                 The settings not given, all but stop_after, are that run's, from the config.json beside it.
                 The earlier file is left as it is
+            debug (bool): also store what the compression removed (when the run has a movie), and the signals each
+                demixing pass started from and ended with and why it seeded, merged and deleted them, as
+                DemixingDebug; read it with fastophys.demixing.load_debug and diagnose_location. The traces of
+                every pass make the results file several times larger
         """
         reuse_compression = isinstance(self.compress_config, str)
         if reuse_compression and self.compress_config.lower() != "skip":
@@ -208,7 +216,8 @@ class OnePhotonCalciumPipeline(BasePipeline):
         self.run_config = {"frame_rate": frame_rate, "exclude_border_radius": exclude_border_radius,
                            "indicator_polarity": indicator_polarity, "remove_intermediates": remove_intermediates,
                            "compute_raw_correlation": compute_raw_correlation,
-                           "stop_after": stop_after, "resume": None if resume is None else str(resume)}
+                           "stop_after": stop_after, "resume": None if resume is None else str(resume),
+                           "debug": debug}
         results_path = self.results_path(base)
         stored = None if resume is None else self.resume(resume, results_path, reuse_compression)
         if data is None:
@@ -253,12 +262,17 @@ class OnePhotonCalciumPipeline(BasePipeline):
         device = self.torch_device
         pmd_denoise = fastophys.CompressionArray.from_hdf5(results_path)
         pmd_denoise.to(device)
+        if debug and moco_data is not None:
+            with self.step("compression check"):
+                checked = fastophys.demixing.check_compression(moco_data, pmd_denoise, device=device,
+                                                               frame_batch_size=self.frame_batch_size)
+                save_dict(checked, filename=results_path, group=f"{DEBUG_GROUP}/compression", exists_ok=True)
         filtered_pmd = self._filtered_compression(pmd_denoise)
         torch.cuda.empty_cache()
         pmd_denoise.to('cpu') #Move data off CPU until it needs to be used
 
         filtered_demixer = fastophys.demixing.signal_demixer.SignalDemixer(filtered_pmd, device=device,
-                                                                         frame_batch_size=self.frame_batch_size)
+                                                                         frame_batch_size=self.frame_batch_size, debug=debug)
         detrender = self.spline_detrender(pmd_denoise.shape[0], frame_rate, window_seconds=15, knot_seconds=10,
                                           sigma_seconds=0.3, geometric_first_seconds=0.5, edge_mode="line")
 
@@ -266,6 +280,8 @@ class OnePhotonCalciumPipeline(BasePipeline):
         unfiltered_config_used = self.with_detrender(self.unfiltered_demixing_config, detrender)
 
         filtered_results = self.run_multipass(filtered_demixer, filtered_config_used, "filtered demixing")
+        if debug:
+            filtered_demixer.debug.export(results_path, "filtered demixing")
 
         signals_array = filtered_results.signals_array
         a_init = signals_array.export_spatial_demixed()
@@ -278,11 +294,13 @@ class OnePhotonCalciumPipeline(BasePipeline):
         custom_first_pass = SinglepassDemixingConfig(CustomInitConfig(a_init, c_init, c_nonneg=True),
                                                      unfiltered_config_used.DemixingConfigs[0].NMFConfig)
         unfiltered_demixer = fastophys.demixing.signal_demixer.SignalDemixer(pmd_denoise, device=device,
-                                                                           frame_batch_size=self.frame_batch_size)
+                                                                           frame_batch_size=self.frame_batch_size, debug=debug)
         final_results = self.run_multipass(
             unfiltered_demixer,
             MultipassDemixingConfig([custom_first_pass] + unfiltered_config_used.DemixingConfigs[1:]),
             "unfiltered demixing")
+        if debug:
+            unfiltered_demixer.debug.export(results_path, "unfiltered demixing")
         if moco_data is not None:
             with self.step("raw traces"):
                 final_results.temporal_demixed_raw = fastophys.demixing.estimate_temporal_demixed_raw(
