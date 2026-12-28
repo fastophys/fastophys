@@ -36,8 +36,9 @@ class DemixingDebug:
 
     Keys of a pass that ran NMF, one entry per signal it started from:
         signal_location: (k, 2) row and column of the footprint's largest pixel at the start of the pass
-        signal_fate: index into FATES
-        signal_iteration: the iteration that merged (for the last time) or deleted it, -1 when kept
+        signal_fate: index into FATES, the last thing that happened to it. A signal that merged and whose merger was then
+            deleted has the fate of the deletion; its merge stays in merge_signals
+        signal_iteration: the iteration of that fate, -1 when kept
         signal_brightness: its brightness when the support check deleted it, nan otherwise
         signal_final_index: its index in the pass's results, or that of the signal it merged into; -1 when deleted
         merge_signals: (m, 2) pairs of signals that passed both merge thresholds. A signal that is itself a merger is
@@ -55,8 +56,9 @@ class DemixingDebug:
         end_background_term1, end_background_term2: (rank, r) and (r, frames), the fluctuating background the pass ended
             with; spatial_compressed @ term1 @ term2 is its movie, in the units of the compressed data
         history_iteration: (u,), the iterations with a support update
-        history_pixels, history_brightness: (k, u), the support size and brightness of each signal after that update,
-            those of the merger for a merged signal, -1 and nan once it is deleted
+        history_pixels: (k, u), the support size of each signal after that update
+        history_brightness: (k, u), its brightness just before that update, the value compared with min_brightness.
+            Both are those of the merger for a merged signal, and -1 and nan once it is deleted
     """
 
     def __init__(self):
@@ -155,7 +157,7 @@ class DemixingDebug:
         current["signal_final_index"] = np.where(index >= 0, new_index[index], -1)
 
     def record_support(self, a: torch.Tensor, brightness: np.ndarray):
-        """Add the support size and brightness of every current signal after a support update."""
+        """Add the support size of every current signal after a support update, and its brightness before it."""
         current = self.passes[-1]
         pixels = torch.bincount(a.to_sparse_coo().coalesce().indices()[1], minlength=a.shape[1]).cpu().numpy()
         index = current["signal_final_index"]
@@ -215,43 +217,27 @@ def load_signals(record: dict, stage: str) -> tuple[scipy.sparse.csc_matrix, np.
     return footprints, record[f"{stage}_traces"]
 
 
-def check_compression(movie, compressed, frame_batch_size: int = 300, device: str = "cpu",
-                      footprints: scipy.sparse.spmatrix | None = None,
-                      traces: np.ndarray | None = None) -> dict[str, np.ndarray]:
+def check_compression(movie, compressed, frame_batch_size: int = 300, device: str = "cpu") -> dict[str, np.ndarray]:
     """
     Whether the compression kept the signals: what structure is left in the movie minus the compressed movie. The
-    slow trend that a detrending compression sets apart counts as kept in the images. The demixer never sees it, so
-    the shares per cell give it on its own.
+    slow trend that a detrending compression sets apart counts as kept, though the demixer never sees it.
 
     Args:
         movie: (frames, height, width), the movie that was compressed (registered), indexed by frames
         compressed (CompressionArray): its compression
         frame_batch_size (int): the frames read at once
         device (str): where the statistics are computed
-        footprints (scipy.sparse.spmatrix | None): (pixels, cells), known cells to check one by one, pixels along rows
-        traces (np.ndarray | None): (frames, cells), their activity
     Returns:
-        dict: images of shape (height, width), and arrays of shape (cells,) when footprints and traces are given:
+        dict: images of shape (height, width):
             removed_correlation_image: mean temporal correlation of each pixel of movie - compressed with its four
                 neighbours. High where the compression removed a signal; noise alone gives the
                 level of the rest of the image
             removed_std, movie_std: temporal standard deviation of movie - compressed and of movie
-            cell_kept: the share of the cell's activity that the demixer gets: the slope of the footprint-weighted
-                sum of the compressed movie on the trace, over that of movie. 1 when all of it is kept
-            cell_in_trend: the share that went into the trend. The rest, 1 - cell_kept - cell_in_trend, was removed
-            cell_movie_r, cell_compressed_r: correlation of each footprint-weighted sum with the trace
     """
     num_frames, height, width = movie.shape
     if tuple(compressed.shape) != tuple(movie.shape):
         raise ValueError(f"the movie has shape {tuple(movie.shape)} and its compression {tuple(compressed.shape)}")
-    demixed = CompressionArray.from_flyweight(compressed.shape, compressed.flyweight)
     whole = CompressionArray.from_flyweight(compressed.shape, compressed.flyweight, include_trend=True)
-    is_cell = footprints is not None
-    if is_cell:
-        weights = scipy.sparse.coo_matrix(footprints)
-        weights = torch.sparse_coo_tensor(np.stack([weights.col, weights.row]), weights.data.astype(np.float64),
-                                          (weights.shape[1], weights.shape[0])).coalesce().to(device)
-        means = {"movie": [], "compressed": [], "trend": []}
     sums = {key: torch.zeros(height, width, dtype=torch.float64, device=device)
             for key in ("removed", "removed_square", "movie", "movie_square")}
     products = [torch.zeros(height, width - 1, dtype=torch.float64, device=device),
@@ -268,10 +254,6 @@ def check_compression(movie, compressed, frame_batch_size: int = 300, device: st
         sums["movie_square"] += (y_offset ** 2).sum(0)
         products[0] += (removed[:, :, 1:] * removed[:, :, :-1]).sum(0)
         products[1] += (removed[:, 1:] * removed[:, :-1]).sum(0)
-        if is_cell:
-            u_demixed = demixed[frames].to(device).double().reshape(-1, height, width)
-            for key, array in (("movie", y), ("compressed", u_demixed), ("trend", u - u_demixed)):
-                means[key].append(torch.sparse.mm(weights, array.reshape(len(array), -1).T).T.cpu().numpy())
     mean = sums["removed"] / num_frames
     std = (sums["removed_square"] / num_frames - mean ** 2).clamp_min(1e-12).sqrt()
     total, count = torch.zeros_like(mean), torch.zeros_like(mean)
@@ -281,20 +263,9 @@ def check_compression(movie, compressed, frame_batch_size: int = 300, device: st
         for part in (a, b):
             total[part] += r
             count[part] += 1
-    checked = {"removed_correlation_image": (total / count).float().cpu().numpy(), "removed_std": std.float().cpu().numpy(),
-               "movie_std": (sums["movie_square"] / num_frames - (sums["movie"] / num_frames) ** 2)
-               .clamp_min(0).sqrt().float().cpu().numpy()}
-    if is_cell:
-        c = traces - traces.mean(axis=0)
-        slope, r = {}, {}
-        for key, value in means.items():
-            y = np.concatenate(value)
-            y -= y.mean(axis=0)
-            slope[key] = (y * c).sum(axis=0) / (c ** 2).sum(axis=0)
-            r[key] = (y * c).sum(axis=0) / np.sqrt((c ** 2).sum(axis=0) * (y ** 2).sum(axis=0)).clip(1e-12)
-        checked |= {"cell_kept": slope["compressed"] / slope["movie"], "cell_in_trend": slope["trend"] / slope["movie"],
-                    "cell_movie_r": r["movie"], "cell_compressed_r": r["compressed"]}
-    return checked
+    return {"removed_correlation_image": (total / count).float().cpu().numpy(), "removed_std": std.float().cpu().numpy(),
+            "movie_std": (sums["movie_square"] / num_frames - (sums["movie"] / num_frames) ** 2)
+            .clamp_min(0).sqrt().float().cpu().numpy()}
 
 
 def compare_to_seeds(traces: torch.Tensor, candidates: np.ndarray, is_seeded: np.ndarray,
@@ -338,156 +309,3 @@ def load_debug(path: str | Path) -> dict[str, dict]:
         names = sorted(set(f[GROUP]) - {"compression"}, key=lambda name: (name.rsplit(" ", 1)[0], int(name.rsplit(" ", 1)[1])))
         names = ["compression"] * ("compression" in f[GROUP]) + names
     return {name: load_dict(path, f"{GROUP}/{name}") for name in names}
-
-
-def explain_location(passes: dict[str, dict], row: int, col: int, radius: int = 4) -> list[dict]:
-    """
-    What each pass saw and did within radius pixels of (row, col).
-
-    Returns one dict per pass: the largest value of each correlation image there, the cutoff, the number of
-    candidates and of seeds, and the signals the pass started from there with their fates.
-    """
-    explained = []
-    for name, record in passes.items():
-        if name == "compression":
-            continue
-        entry = {"pass": name}
-        if "correlation_image" in record:
-            image = record["correlation_image"]
-            rows, cols = np.ogrid[:image.shape[0], :image.shape[1]]
-            is_near = (rows - row) ** 2 + (cols - col) ** 2 <= radius ** 2
-            entry |= {key: float(record[key][is_near].max()) for key in record if key.startswith("correlation_image")}
-            entry["mad_correlation_threshold"] = float(record["mad_correlation_threshold"])
-            near = np.linalg.norm(record["candidates"] - (row, col), axis=1) <= radius
-            entry["candidates"] = int(near.sum())
-            entry["seeds"] = int((near & record["candidate_is_seeded"]).sum())
-        location = record.get("signal_location", np.empty((0, 2)))
-        near = np.flatnonzero(np.linalg.norm(location - (row, col), axis=1) <= radius)
-        entry["signals"] = [{"fate": FATES[record["signal_fate"][k]],
-                             "iteration": int(record["signal_iteration"][k]),
-                             "brightness": float(record["signal_brightness"][k]),
-                             "final_index": int(record["signal_final_index"][k])} for k in near]
-        explained.append(entry)
-    return explained
-
-
-def diagnose_location(passes: dict[str, dict], row: int, col: int, radius: int = 4) -> list[dict]:
-    """
-    Why the signal within radius pixels of (row, col) is or is not among the results, one step per pass.
-
-    Returns one dict for the compression when it was checked, with stage "compression", and one per pass that ran NMF:
-        stage: where the location stood at the end of the pass, "initialization", "merging", "deletion" or "kept".
-            A location where no signal peaks is at "initialization"; the reason then names the signals that peak
-            elsewhere and cover it
-        reason: a sentence with the values and the thresholds they were compared with
-        residual: the largest value of correlation_image_after there; a "kept" signal beside a high value explains
-            the location poorly
-    """
-    steps = []
-    for name, record in passes.items():
-        if name == "compression":
-            image = record["removed_correlation_image"]
-            rows, cols = np.ogrid[:image.shape[0], :image.shape[1]]
-            value = float(image[(rows - row) ** 2 + (cols - col) ** 2 <= radius ** 2].max())
-            low, high = np.percentile(image, (50, 99))
-            steps.append({"pass": name, "stage": "compression", "residual": value,
-                          "reason": f"what the compression removed here correlates at {value:.2f} between neighbouring pixels; "
-                                    f"median of the field {low:.2f}, 99th percentile {high:.2f}"})
-        if "signal_fate" not in record:
-            continue
-        image = record["correlation_image_after"]
-        rows, cols = np.ogrid[:image.shape[0], :image.shape[1]]
-        is_near = (rows - row) ** 2 + (cols - col) ** 2 <= radius ** 2
-        location = record["signal_location"]
-        near = np.flatnonzero(np.linalg.norm(location - (row, col), axis=1) <= radius)
-        fates = np.array([FATES[k] for k in record["signal_fate"][near]], dtype=object)
-        if near.size == 0:
-            stage, reason = "initialization", _explain_no_seed(record, row, col, radius, is_near)
-            if "start_footprint_values" in record:
-                reason += _explain_cover(record, row, col, image.shape[1])
-        elif (fates == "kept").any():
-            index = [int(k) for k in record["signal_final_index"][near[fates == "kept"]]]
-            stage, reason = "kept", f"signal(s) {index} of the pass's results started here"
-            if "end_footprint_values" in record:
-                reason += "; " + _explain_end(record, near[fates == "kept"], row, col)
-        elif (fates == "merged").any():
-            stage, reason = "merging", "; ".join(_explain_merge(record, k) for k in near[fates == "merged"])
-        else:
-            stage = "deletion"
-            reason = "; ".join(f"{fate} in iteration {record['signal_iteration'][k]}, brightness "
-                               f"{record['signal_brightness'][k]:.3g}, min_brightness {float(record['min_brightness']):.3g}"
-                               for k, fate in zip(near, fates))
-        steps.append({"pass": name, "stage": stage, "reason": reason, "residual": float(image[is_near].max())})
-    return steps
-
-
-def _explain_no_seed(record: dict, row: int, col: int, radius: int, is_near: np.ndarray) -> str:
-    """The reason a pass started no signal at a location."""
-    if "correlation_image" not in record:
-        dropped = np.linalg.norm(record.get("given_dropped_location", np.empty((0, 2))) - (row, col), axis=1) <= radius
-        if dropped.any():
-            index = [int(k) for k in record["given_dropped_index"][dropped]]
-            return f"signal(s) {index} of the pass before were dropped at the start: their trace fitted to this movie is zero"
-        return "the pass started from given signals and seeded none"
-    cutoff = float(record["mad_correlation_threshold"])
-    distance = np.linalg.norm(record["candidates"] - (row, col), axis=1)
-    near = np.argsort(distance, kind="stable")[:int((distance <= radius).sum())]
-    if near.size > 0:
-        k = near[0]
-        if record["candidate_is_seeded"][k]:
-            place = tuple(int(v) for v in record["candidates"][k])
-            return f"the candidate at {place} was seeded, but no signal of the pass has its largest pixel here"
-        partner = record["candidate_duplicate_of"][k]
-        seed = "no seed of its patch" if partner < 0 else f"the seed at {tuple(int(v) for v in record['candidates'][partner])}"
-        return (f"candidate dropped as redundant: {record['candidate_remaining_norm'][k]:.2f} of its trace is left after the "
-                f"seeds of its patch, residual_threshold {float(record['residual_threshold']):.2f}; closest to {seed}, "
-                f"r {record['candidate_duplicate_correlation'][k]:.2f}")
-    value = record["correlation_image"][is_near].max()
-    if value > cutoff:
-        return f"correlation {value:.2f} is above the cutoff {cutoff:.2f} but no local maximum lies here"
-    causes = [text for key, text in (("correlation_image_no_noise_term", "without the noise term"),
-                                     ("correlation_image_no_detrender", "without the detrender"))
-              if record[key][is_near].max() > cutoff]
-    extra = f"; it passes {' and '.join(causes)}" if causes else ""
-    return f"correlation {value:.2f} is below the cutoff {cutoff:.2f}{extra}"
-
-
-def _explain_cover(record: dict, row: int, col: int, fov_width: int) -> str:
-    """The signals a pass started from that peak elsewhere but hold the pixel at half their peak or more."""
-    pixels, signals = record["start_footprint_indices"]
-    values = record["start_footprint_values"]
-    peaks = np.zeros(int(record["start_footprint_shape"][1]))
-    np.maximum.at(peaks, signals, values)
-    covering = signals[(pixels == row * fov_width + col) & (values >= 0.5 * peaks[signals]) & (values > 0)]
-    return "".join(f"; signal {int(k)} of the start, peak at {tuple(int(v) for v in record['signal_location'][k])}, covers it and is "
-                   f"{FATES[record['signal_fate'][k]]}" for k in covering)
-
-
-def _explain_end(record: dict, signals: np.ndarray, row: int, col: int) -> str:
-    """The end of a pass for signals it kept: where their peaks are, their sizes, and how much their traces changed."""
-    end, traces_end = load_signals(record, "end")
-    start, traces_start = load_signals(record, "start")
-    width = record["correlation_image_after"].shape[1]
-    parts = []
-    for k in signals:
-        final = int(record["signal_final_index"][k])
-        column = end[:, final]
-        place = divmod(int(column.indices[column.data.argmax()]), width)
-        r = np.corrcoef(traces_start[:, k], traces_end[:, final])[0, 1]
-        parts.append(f"signal {final} ends with its peak at {place}, {np.hypot(place[0] - row, place[1] - col):.0f} px away, "
-                     f"{start[:, k].nnz} to {column.nnz} px, trace r with its start {r:.2f}")
-    return "; ".join(parts)
-
-
-def _explain_merge(record: dict, signal: int) -> str:
-    """The signals a signal merged with, and the values that made them merge."""
-    group = np.flatnonzero((record["signal_final_index"] == record["signal_final_index"][signal])
-                           & (record["signal_fate"] == FATES.index("merged")))
-    pairs = np.flatnonzero(np.isin(record["merge_signals"], group).all(axis=1)) if len(record["merge_signals"]) else []
-    values = ", ".join(f"overlap {record['merge_overlap'][p]:.2f} and trace r {record['merge_correlation'][p]:.2f} "
-                       f"in iteration {record['merge_iteration'][p]}" for p in pairs)
-    others = [tuple(int(v) for v in record["signal_location"][k]) for k in group if k != signal]
-    final = int(record["signal_final_index"][signal])
-    result = f"signal {final} of the pass's results" if final >= 0 else "a signal that was then deleted"
-    return (f"merged with the signal(s) at {others} into {result}: {values} (merge_threshold "
-            f"{float(record['merge_threshold']):.2f}, merge_overlap_threshold {float(record['merge_overlap_threshold']):.2f})")

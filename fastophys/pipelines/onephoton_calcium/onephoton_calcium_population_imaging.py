@@ -200,8 +200,8 @@ class OnePhotonCalciumPipeline(BasePipeline):
                 The earlier file is left as it is
             debug (bool): also store what the compression removed (when the run has a movie), and the signals each
                 demixing pass started from and ended with and why it seeded, merged and deleted them, as
-                DemixingDebug; read it with fastophys.demixing.load_debug and diagnose_location. The traces of
-                every pass make the results file several times larger
+                DemixingDebug; read it with fastophys.demixing.load_debug. The masks and
+                traces of every pass make the results file larger
         """
         reuse_compression = isinstance(self.compress_config, str)
         if reuse_compression and self.compress_config.lower() != "skip":

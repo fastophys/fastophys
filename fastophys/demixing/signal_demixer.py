@@ -2024,7 +2024,7 @@ def merge_components(
         standard_correlation_image (StandardCorrelationImages): Updated correlation images
     """
     device = c.device
-    overlap_fractions = []
+    overlap_fractions = None if merged_pairs is None else []
     row_comps, col_comps = _compute_indices_to_merge(a,
                                                      standard_correlation_image,
                                                      merge_corr_thr,
@@ -3712,7 +3712,7 @@ class DemixingState(SignalProcessingState):
 
 
     def merge_signals(self, merge_corr_thr, merge_overlap_thr, plot_en):
-        merged_groups, merged_pairs = [], [] if self.debug is not None else None
+        merged_groups, merged_pairs = ([], []) if self.debug is not None else (None, None)
         (
             self.a,
             self.c,
