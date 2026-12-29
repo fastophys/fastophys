@@ -36,7 +36,8 @@ from fastophys.pipelines import scraper
 from fastophys.visualization.imgui import guide
 from fastophys.visualization.imgui.clipboard import connect_clipboard
 from fastophys.visualization.imgui.files import NATIVE_DIALOGS, Picker
-from fastophys.visualization.pixel_mask import SIZE_WINDOW as SIZE_WINDOW_MASK
+from fastophys.visualization import image_editor
+from fastophys.visualization.brightness_gui import BrightnessGui, read_brightness
 from fastophys.visualization.pixel_mask import PixelMaskEditor, default_mask_path, load_images
 from fastophys.visualization.imgui.scale import DIR_CONFIG, Scaler, fit_canvas, push_font_em
 from fastophys.visualization.imgui.theme import button_colors, tooltip
@@ -1838,10 +1839,10 @@ class ServedLauncher:
         """Nothing to release: the background command outlives the page."""
 
 
-class MaskEditorWindow:
-    """The pixel mask editor alone in a borderless imgui window covering the canvas, at the launcher's UI scale."""
+class EditorWindow:
+    """An image editor alone in a borderless imgui window covering the canvas, at the launcher's UI scale."""
 
-    def __init__(self, editor: PixelMaskEditor, font: imgui.ImFont, canvas, loop):
+    def __init__(self, editor: image_editor.ImageEditor, font: imgui.ImFont, canvas, loop):
         self.editor = editor
         self.font = font
         self.canvas = canvas
@@ -1856,12 +1857,47 @@ class MaskEditorWindow:
         imgui.set_next_window_pos(viewport.pos)
         imgui.set_next_window_size(viewport.size)
         flags = imgui.WindowFlags_.no_decoration | imgui.WindowFlags_.no_move | imgui.WindowFlags_.no_saved_settings
-        imgui.begin("##pixel_mask", None, flags)
+        imgui.begin("##editor", None, flags)
         self.editor.gui()
         imgui.end()
         imgui.pop_font()
         if self.editor.closed:
             self.loop.call_soon(self.canvas.close)
+
+
+def run_editor(editor: image_editor.ImageEditor, title: str) -> None:
+    """Open an editor in a window of its own, with the launcher's fonts and theme, and block until it closes."""
+    from rendercanvas.glfw import RenderCanvas, loop
+
+    canvas = RenderCanvas(title=title, size=image_editor.SIZE_WINDOW, update_mode="continuous", max_fps=60)
+    fit_canvas(canvas)
+    renderer = ImguiRenderer(wgpu.utils.get_default_device(), canvas)
+    # wgpu's imgui renderer drops keys missing from its KEY_MAP, which leaves out Space
+    renderer.KEY_MAP = {**renderer.KEY_MAP, " ": imgui.Key.space}
+    connect_clipboard(renderer.imgui_context)
+    font = load_fonts()
+    apply_theme()
+    editor.backend = renderer.backend
+    window = EditorWindow(editor=editor, font=font, canvas=canvas, loop=loop)
+    renderer.set_gui(window.draw)
+    canvas.request_draw(renderer.render)
+    loop.run()
+
+
+def run_brightness_gui(filepath_results: str, prefix: str = "") -> float:
+    """
+    Open the min brightness picker on a results file in a window of its own and block until it closes.
+
+    Args:
+        filepath_results (str): A fastophys results file holding demixing results
+        prefix (str): The group the demixing results sit under
+
+    Returns:
+        float: The min brightness the slider was left at
+    """
+    editor = BrightnessGui(data=read_brightness(filepath=filepath_results, prefix=prefix))
+    run_editor(editor=editor, title=f"Min brightness - {Path(filepath_results).parent.name}/{Path(filepath_results).name}")
+    return editor.value
 
 
 def run_mask_editor(filepath_movie: str, filepath_out: str, dataset: Optional[str] = None, num_frames: int = 400) -> Optional[str]:
@@ -1878,22 +1914,7 @@ def run_mask_editor(filepath_movie: str, filepath_out: str, dataset: Optional[st
     Returns:
         str | None: The saved file, or None when the window closed without Apply
     """
-    from rendercanvas.glfw import RenderCanvas, loop
-
     images = load_images(filepath_movie=filepath_movie, dataset=dataset, num_frames=num_frames)
-    canvas = RenderCanvas(title=f"Pixel mask - {Path(filepath_movie).name}", size=SIZE_WINDOW_MASK, update_mode="continuous", max_fps=60)
-    fit_canvas(canvas)
-    renderer = ImguiRenderer(wgpu.utils.get_default_device(), canvas)
-    connect_clipboard(renderer.imgui_context)
-    font = load_fonts()
-    apply_theme()
-    window = MaskEditorWindow(
-        editor=PixelMaskEditor(images=images, filepath_out=filepath_out, backend=renderer.backend),
-        font=font,
-        canvas=canvas,
-        loop=loop,
-    )
-    renderer.set_gui(window.draw)
-    canvas.request_draw(renderer.render)
-    loop.run()
-    return filepath_out if window.editor.applied else None
+    editor = PixelMaskEditor(images=images, filepath_out=filepath_out)
+    run_editor(editor=editor, title=f"Pixel mask - {Path(filepath_movie).name}")
+    return filepath_out if editor.applied else None

@@ -8,31 +8,23 @@ movie.tif`` opens it in a window of its own (``fastophys.launcher.run_mask_edito
 and need no window.
 """
 
-import math
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 import scipy.ndimage
 import torch
-import wgpu
 from imgui_bundle import hello_imgui, imgui
 
 from fastophys.io import load_movie
 from fastophys.motion_correction.moco_preprocessing import dilate_saturation_mask
 from fastophys.pipelines.subcellular.glutamate_calcium_spines import otsu_threshold
+from fastophys.visualization.image_editor import COLOR_REMOVED as COLOR_MASKED
+from fastophys.visualization.image_editor import ImageEditor, tint
 
 
 NAMES_IMAGE = ("mean", "sd")
 LABELS_IMAGE = {"mean": "Mean", "sd": "Temporal SD"}
-COLOR_MASKED = np.array([255.0, 40.0, 40.0], dtype=np.float32)
-PERCENTILES_DISPLAY = (1.0, 99.8)
-WIDTH_PANEL_EM = 21.0
-SIZE_WINDOW = (1150, 780)
-# texels on the texture's long side at least; wgpu's imgui backend samples linearly, so each pixel is repeated to keep
-# its edges sharp when the image is drawn larger than the movie
-TEXELS_LONG_SIDE = 1024
-MAX_REPEAT = 8
 
 
 @dataclass
@@ -174,11 +166,7 @@ def compose_rgb(image: np.ndarray, keep: np.ndarray, opacity: float) -> np.ndarr
     np.ndarray
         uint8, shape (height, width, 3).
     """
-    low, high = np.percentile(image, PERCENTILES_DISPLAY)
-    grey = 255.0 * np.clip((image - low) / max(high - low, 1e-12), 0.0, 1.0)
-    rgb = np.repeat(grey[:, :, None], 3, axis=2).astype(np.float32)
-    rgb[~keep] = (1.0 - opacity) * rgb[~keep] + opacity * COLOR_MASKED
-    return np.ascontiguousarray(rgb.astype(np.uint8))
+    return tint(image=image, color=COLOR_MASKED, alpha=opacity * ~keep)
 
 
 def load_images(filepath_movie: str, dataset: str | None = None, num_frames: int = 400) -> dict[str, np.ndarray]:
@@ -202,50 +190,7 @@ def load_images(filepath_movie: str, dataset: str | None = None, num_frames: int
     return summary_images(frames=sample_frames(movie=load_movie(filepath_movie, dataset), num_frames=num_frames))
 
 
-class ImageTexture:
-    """An rgb image in a wgpu texture registered with an imgui backend, each pixel repeated to keep its edges sharp."""
-
-    def __init__(self, backend, shape: tuple[int, int]):
-        """
-        Parameters
-        ----------
-        backend : wgpu.utils.imgui.ImguiWgpuBackend
-            The backend of the ``ImguiRenderer`` that draws the image.
-        shape : tuple[int, int]
-            (height, width) of the images uploaded.
-        """
-        height, width = shape
-        self.repeat = int(min(MAX_REPEAT, max(1, math.ceil(TEXELS_LONG_SIDE / max(height, width)))))
-        self.device = wgpu.utils.get_default_device()
-        self.backend = backend
-        self.size = (width * self.repeat, height * self.repeat, 1)
-        self.texture = self.device.create_texture(
-            size=self.size,
-            usage=wgpu.TextureUsage.COPY_DST | wgpu.TextureUsage.TEXTURE_BINDING,
-            dimension=wgpu.TextureDimension.d2,
-            format=wgpu.TextureFormat.rgba8unorm,
-            mip_level_count=1,
-            sample_count=1,
-        )
-        self.ref = backend.register_texture(self.texture.create_view())
-
-    def upload(self, rgb: np.ndarray) -> None:
-        """Write rgb, uint8 of shape (height, width, 3), to the texture."""
-        rgb = np.repeat(np.repeat(rgb, self.repeat, axis=0), self.repeat, axis=1)
-        rgba = np.concatenate([rgb, np.full(rgb.shape[:2] + (1,), 255, dtype=np.uint8)], axis=2)
-        self.device.queue.write_texture(
-            {"texture": self.texture, "mip_level": 0, "origin": (0, 0, 0)},
-            np.ascontiguousarray(rgba),
-            {"offset": 0, "bytes_per_row": self.size[0] * 4},
-            self.size,
-        )
-
-    def release(self) -> None:
-        """Unregister the texture from the backend."""
-        self.backend.unregister_texture(self.ref)
-
-
-class PixelMaskEditor:
+class PixelMaskEditor(ImageEditor):
     """The editor's state and its contents, drawn into the current imgui window."""
 
     def __init__(self, images: dict[str, np.ndarray], filepath_out: str, backend=None):
@@ -259,27 +204,19 @@ class PixelMaskEditor:
         backend : wgpu.utils.imgui.ImguiWgpuBackend, optional
             The backend of the renderer drawing the editor; the image texture is made on it at the first frame.
         """
-        self.images = images
+        super().__init__(images=images, labels=LABELS_IMAGE, opacity=0.55, backend=backend)
         self.filepath_out = filepath_out
-        self.backend = backend
-        self.texture = None
         self.params = MaskParams()
         self.sigma_smoothed = None
         self.images_smoothed = images
         self.brush = np.zeros(images["mean"].shape, dtype=np.uint8)
         self.keep = np.ones(images["mean"].shape, dtype=bool)
-        self.shown = "mean"
-        self.opacity = 0.55
         self.brush_on = False
         self.brush_radius = 6.0
         self.applied = False
-        self.closed = False
-        self.dirty = True
-        self.hidden = False
-        self.rgb = None
 
-    def update(self) -> None:
-        """Recompute the mask and its picture after a change."""
+    def compose(self, opacity: float) -> np.ndarray:
+        """Recompute the mask and draw it over the image shown."""
         if self.sigma_smoothed != self.params.sigma:
             self.images_smoothed = {
                 name: scipy.ndimage.gaussian_filter(image, sigma=self.params.sigma) if self.params.sigma > 0 else image
@@ -287,11 +224,7 @@ class PixelMaskEditor:
             }
             self.sigma_smoothed = self.params.sigma
         self.keep = apply_brush(keep=compute_mask(images=self.images_smoothed, params=self.params), brush=self.brush)
-        self.rgb = compose_rgb(image=self.images[self.shown], keep=self.keep, opacity=0.0 if self.hidden else self.opacity)
-        if self.texture is None:
-            self.texture = ImageTexture(backend=self.backend, shape=self.keep.shape)
-        self.texture.upload(rgb=self.rgb)
-        self.dirty = False
+        return compose_rgb(image=self.images[self.shown], keep=self.keep, opacity=opacity)
 
     def close(self, applied: bool) -> None:
         """Save the mask when applied and mark the editor closed; the host calls release once the frame is drawn."""
@@ -299,12 +232,6 @@ class PixelMaskEditor:
             self.save()
         self.applied = applied
         self.closed = True
-
-    def release(self) -> None:
-        """Unregister the image texture; the frame that drew it must be rendered first."""
-        if self.texture is not None:
-            self.texture.release()
-            self.texture = None
 
     def save(self) -> None:
         """Write the mask to filepath_out."""
@@ -361,18 +288,7 @@ class PixelMaskEditor:
             self.dirty = True
         imgui.end_disabled()
 
-        imgui.separator_text("Display")
-        for name in NAMES_IMAGE:
-            if imgui.radio_button(LABELS_IMAGE[name], self.shown == name):
-                self.shown, self.dirty = name, True
-            imgui.same_line()
-        imgui.new_line()
-        changed, self.opacity = imgui.slider_float("mask opacity", self.opacity, 0.0, 1.0, "%.2f")
-        self.dirty |= changed
-        hidden = imgui.is_key_down(imgui.Key.space) and not imgui.get_io().want_text_input
-        if hidden != self.hidden:
-            self.hidden, self.dirty = hidden, True
-        imgui.text_disabled("hold Space to hide the mask")
+        self.draw_display()
         imgui.pop_item_width()
 
         imgui.separator_text("Mask")
@@ -380,26 +296,12 @@ class PixelMaskEditor:
         imgui.text_colored(imgui.ImVec4(1.0, 0.35, 0.35, 1.0), f"{100.0 * num_masked / self.keep.size:.1f}% masked")
         imgui.text_disabled(f"{num_masked:,} of {self.keep.size:,} px; red pixels are left out")
 
-        height_footer = 2 * imgui.get_frame_height_with_spacing() + imgui.get_text_line_height_with_spacing()
-        imgui.set_cursor_pos_y(max(imgui.get_cursor_pos_y(), imgui.get_window_height() - height_footer))
-        imgui.text_disabled(Path(self.filepath_out).name)
-        if imgui.is_item_hovered():
-            imgui.set_tooltip(self.filepath_out)
-        width_button = (imgui.get_content_region_avail().x - imgui.get_style().item_spacing.x) / 2
-        if imgui.button("Apply", imgui.ImVec2(width_button, 0)):
-            self.close(applied=True)
-        imgui.same_line()
-        if imgui.button("Cancel", imgui.ImVec2(width_button, 0)):
-            self.close(applied=False)
+        applied, cancelled = self.draw_footer(text=Path(self.filepath_out).name, hint=self.filepath_out, labels=("Apply", "Cancel"))
+        if applied or cancelled:
+            self.close(applied=applied)
 
-    def draw_image(self) -> None:
-        """The picture, fit to the room left of the panel, with the brush on it."""
-        avail = imgui.get_content_region_avail()
-        height, width = self.keep.shape
-        scale_fit = max(min(avail.x / width, avail.y / height), 0.05)
-        size = imgui.ImVec2(width * scale_fit, height * scale_fit)
-        corner = imgui.get_cursor_screen_pos()
-        imgui.image(self.texture.ref, size)
+    def draw_on_image(self, corner: imgui.ImVec2, size: imgui.ImVec2, scale: float) -> None:
+        """The brush and its strokes."""
         # a button over the image owns the drag, so the stroke goes on when the pointer leaves the image's hover
         imgui.set_cursor_screen_pos(corner)
         imgui.invisible_button("##brush", size, imgui.ButtonFlags_.mouse_button_left | imgui.ButtonFlags_.mouse_button_right)
@@ -407,29 +309,14 @@ class PixelMaskEditor:
             return
         mouse = imgui.get_mouse_pos()
         imgui.get_foreground_draw_list().add_circle(
-            mouse, self.brush_radius * scale_fit, imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 0.9))
+            mouse, self.brush_radius * scale, imgui.get_color_u32(imgui.ImVec4(1.0, 1.0, 1.0, 0.9))
         )
         value = 1 if imgui.is_mouse_down(imgui.MouseButton_.left) else 2 if imgui.is_mouse_down(imgui.MouseButton_.right) else 0
         if value != 0:
             # pixel centres sit at integer positions, so the pixel under the pointer is the one rounding gives
-            col, row = (mouse.x - corner.x) / scale_fit - 0.5, (mouse.y - corner.y) / scale_fit - 0.5
+            col, row = (mouse.x - corner.x) / scale - 0.5, (mouse.y - corner.y) / scale - 0.5
             paint_disk(target=self.brush, row=row, col=col, radius=self.brush_radius, value=value)
             self.dirty = True
-
-    def gui(self) -> None:
-        """One frame: the image on the left, the settings on the right."""
-        if self.closed:
-            return
-        if self.dirty:
-            self.update()
-        width_panel = hello_imgui.em_size(WIDTH_PANEL_EM)
-        imgui.begin_child("image", imgui.ImVec2(-width_panel - imgui.get_style().item_spacing.x, 0))
-        self.draw_image()
-        imgui.end_child()
-        imgui.same_line()
-        imgui.begin_child("controls", imgui.ImVec2(width_panel, 0))
-        self.draw_controls()
-        imgui.end_child()
 
 
 def default_mask_path(filepath_movie: str) -> str:

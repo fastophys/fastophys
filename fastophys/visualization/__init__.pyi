@@ -1,9 +1,11 @@
 from . import (
+    brightness_gui as brightness_gui,
     canvas_server as canvas_server,
     classification_vis as classification_vis,
     compression_vis as compression_vis,
     contrast as contrast,
     demixing_vis as demixing_vis,
+    image_editor as image_editor,
     imgui as imgui,
     motion_vis as motion_vis,
     multisession_vis as multisession_vis,

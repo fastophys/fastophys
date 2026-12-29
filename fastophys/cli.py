@@ -20,6 +20,7 @@ here enumerates a parameter by hand:
     fastophys view "sessions/*/results.hdf5" --fs 30
     fastophys view results.hdf5 suite2p/plane0
     fastophys view cnmf.hdf5
+    fastophys view results.hdf5 --brightness-gui
     fastophys view results.hdf5 --classify --labels soma,dendrite,junk
     fastophys view "sessions/*/results.hdf5" --classify --classifier cells.roicat_classifier
     fastophys serve results.hdf5 --raw movie.tif
@@ -711,8 +712,8 @@ def view_tracking(args: argparse.Namespace, source: Path) -> None:
     Open the multisession viewer on a tracking run. A manifest lists each session's results file; a tracking folder
     without a manifest takes the results files after it, in session order.
     """
-    if args.classify or args.raw is not None or args.compression or args.prefix or args.fs is not None:
-        fail("a tracking folder opens only the multisession viewer; drop --classify, --raw, --compression, --prefix and --fs")
+    if args.brightness_gui or args.classify or args.raw is not None or args.compression or args.prefix or args.fs is not None:
+        fail("a tracking folder opens only the multisession viewer; drop --brightness-gui, --classify, --raw, --compression, --prefix and --fs")
     folder, files = args.results[0], args.results[1:]
     # a manifest lists each session's results file; other files are not accepted in their place
     if source.is_file() and len(files) > 0:
@@ -855,6 +856,10 @@ def command_view(args: argparse.Namespace) -> None:
     if args.list:
         return
 
+    if args.brightness_gui:
+        view_brightness(args=args, files=files)
+        return
+
     if args.classify:
         if args.prefix:
             fail("--classify reads only the top-level demixing results; drop --prefix")
@@ -885,6 +890,29 @@ def command_view(args: argparse.Namespace) -> None:
 
     open_demixing_viewer(args=args, filepath_results=files[0], names_present=present[files[0]]).show()
     fpl.loop.run()
+
+
+def view_brightness(args: argparse.Namespace, files: list[str]) -> None:
+    """Open the min brightness picker on one results file and print the value it was left at."""
+    from fastophys.demixing._adapters import adapter_for
+    from fastophys.launcher import run_brightness_gui
+
+    if args.classify or args.raw is not None or args.compression or args.raw_correlation:
+        fail("--brightness-gui opens only the min brightness picker; drop --classify, --raw, --compression and --raw-correlation")
+    if len(files) > 1:
+        fail(f"--brightness-gui takes one results file, got {len(files)}")
+    adapter = adapter_for(files[0])
+    if adapter is not None:
+        fail(f"--brightness-gui reads fastophys results files; {files[0]} holds {adapter.pipeline} results")
+    group = fastophys.io.group_name_demixing()
+    group = f"{args.prefix}/{group}" if args.prefix else group
+    if not fastophys.io.has_group(files[0], group):
+        fail(f"{files[0]} holds no {group}")
+    try:
+        value = run_brightness_gui(filepath_results=files[0], prefix=args.prefix)
+    except ValueError as error:
+        fail(str(error))
+    print(f"use it through fastophys run ... --min-brightness {value:.4g}")
 
 
 def open_demixing_viewer(
@@ -1232,6 +1260,12 @@ def build_parser(spec: Optional[scraper.PipelineSpec], command: Optional[str] = 
         "--classify",
         action="store_true",
         help="open only the ROI labeling and classification viewer, one session per results file; labels are saved next to each",
+    )
+    parser_view.add_argument(
+        "--brightness-gui",
+        "--br",
+        action="store_true",
+        help="open only the min brightness picker: a slider marks the signals a value for fastophys run --min-brightness would delete",
     )
     parser_view.add_argument(
         "--labels", default=None, help="with --classify, comma-separated class names, e.g. soma,dendrite,junk"

@@ -13,6 +13,7 @@
 | `fastophys view RESULTS.hdf5 ...` | open the viewer for the stages a results file holds |
 | `fastophys view SUITE2P_PLANE` | open the demixing viewer on a suite2p plane folder ([suite2p and caiman results](#suite2p-and-caiman-results)) |
 | `fastophys view CNMF.hdf5` | open the demixing viewer on a results file caiman's `CNMF.save` wrote |
+| `fastophys view RESULTS.hdf5 --brightness-gui` (`--br`) | pick a `--min-brightness` with a slider: the signals it would delete turn red |
 | `fastophys view RESULTS... --classify` | label ROIs across one or more results files or globs |
 | `fastophys train-classifier RESULTS... --out NAME` | train a ROI classifier on the saved labels |
 | `fastophys classify RESULTS... --classifier F` | classify the ROIs in results files with a trained classifier |
@@ -264,6 +265,18 @@ fastophys view results.hdf5 --raw raw.h5 --dataset /mov --device cpu
 fastophys view results.glutamate.hdf5 --prefix global  # the glutamate pipeline's whole-dendrite result
 fastophys view results.hdf5 suite2p/plane0           # the same plane by fastophys and by suite2p, side by side
 ```
+
+## min brightness picker
+
+```bash
+fastophys view results.hdf5 --brightness-gui   # or --br
+```
+
+- a slider splits the finished run's signals: blue masks are kept at that `--min-brightness`, red ones deleted
+- hover a mask for its signal numbers, brightness and size
+- closing the window prints the flag for `fastophys run`
+- signals the run already deleted are not in the file, so only values above the run's own show a change
+- the counts are an estimate: a run checks brightness before its final refit
 
 ## suite2p and caiman results
 
