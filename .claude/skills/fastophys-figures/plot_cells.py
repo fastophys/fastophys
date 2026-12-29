@@ -8,16 +8,16 @@ Import ``load_cells``, ``trim_refit`` and ``draw_cells`` to place the masks in a
 
 import argparse
 import json
-from pathlib import Path  ## built-ins
+from pathlib import Path
 
 import matplotlib.colors
 import matplotlib.pyplot as plt
 import numpy as np
 import scipy.ndimage
-import scipy.sparse  ## third-party
+import scipy.sparse
 
 import fastophys
-import fastophys.visualization.rois  ## personal
+import fastophys.visualization.rois
 
 OPACITY = 0.7
 GAMMA = 0.5
@@ -88,7 +88,7 @@ def trim_refit(footprints: scipy.sparse.csc_matrix, shape: tuple, pixels: int = 
 
 def choose_colors_distinct(footprints: list, shape: tuple) -> np.ndarray:
     """
-    A colour of the viewer's palette per footprint, chosen so that footprints near each other differ in hue.
+    Picks a colour of the viewer's palette per footprint, chosen so that footprints near each other differ in hue.
 
     Two footprints are neighbours when their pixels above ``FRACTION_OF_PEAK_NEIGHBOUR`` of the peak come within
     ``PIXELS_NEIGHBOUR`` px of each other. Footprints are coloured from the most neighbours to the fewest; each takes
@@ -123,8 +123,7 @@ def choose_colors_distinct(footprints: list, shape: tuple) -> np.ndarray:
     supports = scipy.sparse.csr_matrix((np.ones(len(rows)), (rows, columns)), shape=size)
     y, x = np.divmod(rows, shape[1])
     offsets = np.arange(-PIXELS_NEIGHBOUR, PIXELS_NEIGHBOUR + 1)
-    y_near = (y[:, None, None] + offsets[None, :, None]) + 0 * offsets[None, None, :]  ## (pixels, dy, dx)
-    x_near = (x[:, None, None] + offsets[None, None, :]) + 0 * offsets[None, :, None]
+    y_near, x_near = np.broadcast_arrays(y[:, None, None] + offsets[:, None], x[:, None, None] + offsets)  ## (pixels, dy, dx)
     is_inside = (y_near >= 0) & (y_near < shape[0]) & (x_near >= 0) & (x_near < shape[1])
     columns_near = np.broadcast_to(columns[:, None, None], y_near.shape)
     dilated = scipy.sparse.csr_matrix(

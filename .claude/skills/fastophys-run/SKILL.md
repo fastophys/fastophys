@@ -5,7 +5,7 @@ description: Launch, tune or resume a fastophys (formerly masknmf) pipeline on t
 
 # Running fastophys
 
-Defaults and traps were read at commit `9b0f0a6` (0.1.0). `fastophys params --pipeline <slug>` prints the defaults of the
+Defaults and traps were read at commit `55e4ceb` (0.1.0). `fastophys params --pipeline <slug>` prints the defaults of the
 installed version; it wins over this file.
 
 ## Launching

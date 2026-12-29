@@ -30,7 +30,7 @@ description: Compare FastOphys (formerly masknmf) with suite2p, CNMF-E, minian, 
 - Compare raw traces with raw traces: `temporal_demixed_raw`, CNMF-E `C + YrA`, suite2p `F - r Fneu`, GIAnT `dF_ls`.
 - Take each method's signals, background and residual from `fastophys/demixing/_adapters/`. Do not define them again.
 - Subtract the same parts from the registered movie for each method, then remove each pixel's mean over frames.
-- For CNMF-E, subtract only the components it accepted.
+- For CNMF-E, subtract only the components it accepted. Its background is still computed with every fitted component.
 - Compare residuals by their local correlation image. The size of a residual is mostly noise.
 
 ## Matching

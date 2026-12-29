@@ -7,7 +7,7 @@ Footprints are scipy sparse (pixels, cells) with pixel index row * width + colum
 
 import numpy as np
 import scipy.optimize
-import scipy.sparse  ## third-party
+import scipy.sparse
 
 
 def compute_cosine_similarity(footprints_a: scipy.sparse.spmatrix, footprints_b: scipy.sparse.spmatrix) -> np.ndarray:
