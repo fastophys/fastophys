@@ -1,3 +1,4 @@
+import logging
 import fastophys
 from fastophys.arrays import LazyFrameLoader, ArrayLike
 
@@ -18,6 +19,9 @@ from typing import *
 import numpy as np
 from pathlib import Path
 import torch
+
+logger = logging.getLogger(__name__)
+
 
 class OnePhotonCalciumPipeline(BasePipeline):
     """
@@ -201,7 +205,8 @@ class OnePhotonCalciumPipeline(BasePipeline):
             debug (bool): also store what the compression removed (when the run has a movie), and the signals each
                 demixing pass started from and ended with and why it seeded, merged and deleted them, as
                 DemixingDebug; read it with fastophys.demixing.load_debug. The masks and
-                traces of every pass make the results file larger
+                traces of every pass make the results file larger. The run's log ends with the record as text, see
+                fastophys.demixing.format_debug
         """
         reuse_compression = isinstance(self.compress_config, str)
         if reuse_compression and self.compress_config.lower() != "skip":
@@ -316,6 +321,8 @@ class OnePhotonCalciumPipeline(BasePipeline):
             final_results = fastophys.DemixingResults.infill_bad_frames(final_results,
                                                                   good_frames=good_frames)
         final_results.export(results_path)
+        if debug:
+            logger.info("debug record\n\n" + fastophys.demixing.format_debug(fastophys.demixing.load_debug(results_path)) + "\n")
         if remove_intermediates:
             self.drop_compression(results_path)
         return self.finish()

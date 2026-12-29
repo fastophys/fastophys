@@ -4,6 +4,7 @@ from pathlib import Path
 
 import h5py
 import numpy as np
+import scipy.ndimage
 import scipy.sparse
 import torch
 
@@ -219,7 +220,7 @@ def load_signals(record: dict, stage: str) -> tuple[scipy.sparse.csc_matrix, np.
 
 def check_compression(movie, compressed, frame_batch_size: int = 300, device: str = "cpu") -> dict[str, np.ndarray]:
     """
-    Whether the compression kept the signals: what structure is left in the movie minus the compressed movie. The
+    Images of the structure left in the movie minus the compressed movie, which show the signals the compression lost. The
     slow trend that a detrending compression sets apart counts as kept, though the demixer never sees it.
 
     Args:
@@ -230,8 +231,7 @@ def check_compression(movie, compressed, frame_batch_size: int = 300, device: st
     Returns:
         dict: images of shape (height, width):
             removed_correlation_image: mean temporal correlation of each pixel of movie - compressed with its four
-                neighbours. High where the compression removed a signal; noise alone gives the
-                level of the rest of the image
+                neighbours, high where the compression removed a signal
             removed_std, movie_std: temporal standard deviation of movie - compressed and of movie
     """
     num_frames, height, width = movie.shape
@@ -271,7 +271,7 @@ def check_compression(movie, compressed, frame_batch_size: int = 300, device: st
 def compare_to_seeds(traces: torch.Tensor, candidates: np.ndarray, is_seeded: np.ndarray,
                      patch_size: tuple[int, int]) -> dict[str, np.ndarray]:
     """
-    How the candidates that successive projection dropped relate to the seeds of their patch.
+    Compares the candidates that successive projection dropped with the seeds of their patch.
 
     Args:
         traces (torch.Tensor): (frames, n), the candidates' initial traces
@@ -309,3 +309,129 @@ def load_debug(path: str | Path) -> dict[str, dict]:
         names = sorted(set(f[GROUP]) - {"compression"}, key=lambda name: (name.rsplit(" ", 1)[0], int(name.rsplit(" ", 1)[1])))
         names = ["compression"] * ("compression" in f[GROUP]) + names
     return {name: load_dict(path, f"{GROUP}/{name}") for name in names}
+
+
+def format_debug(passes: dict[str, dict]) -> str:
+    """
+    The record of load_debug as text: the settings, the totals of each pass, and pass by pass every spot without a signal.
+
+    A spot is a local maximum of a seeding image, or of the image the last pass left, above half the seeding cutoff. It is
+    listed when no signal of the last pass has its largest pixel within min_peak_distance of it.
+    """
+    every_pass = {name: record for name, record in passes.items() if name != "compression"}
+    passes = {name: record for name, record in every_pass.items() if "signal_fate" in record}  # without one that found no peak
+    seeding = [record for record in passes.values() if "candidates" in record]
+    lines = ["SETTINGS"]
+    for key in ("min_peak_distance", "residual_threshold", "merge_threshold", "merge_overlap_threshold", "min_brightness",
+                "support_threshold", "ring_radius", "final_refit_radius", "final_refit_iters"):
+        values = [str(np.asarray(record[key]).tolist()) for record in passes.values() if key in record]
+        if values:
+            lines.append(f"{key:26s}{values[0] if len(set(values)) == 1 else ', '.join(values)}")
+
+    lines += ["", "TOTALS PER PASS", f"{'pass':28s}{'cutoff':>8s}{'peaks':>7s}{'seeded':>8s}{'dropped':>9s}{'started':>9s}"
+                                     f"{'merged':>8s}{'deleted':>9s}{'ended':>7s}"]
+    for name, record in every_pass.items():
+        seeds, counts = ("-",) * 4, ("-",) * 4
+        if "candidates" in record:
+            is_seeded = record["candidate_is_seeded"].astype(bool)
+            seeds = (f"{float(record['mad_correlation_threshold']):.2f}", is_seeded.size, is_seeded.sum(), (~is_seeded).sum())
+        if "signal_fate" in record:
+            fate, merged = record["signal_fate"], FATES.index("merged")
+            counts = fate.size, (fate == merged).sum(), (fate > merged).sum(), int(record["end_footprint_shape"][1])
+        lines.append(f"{name.replace(' demixing', ''):28s}{seeds[0]:>8}{seeds[1]:>7}{seeds[2]:>8}{seeds[3]:>9}"
+                     f"{counts[0]:>9}{counts[1]:>8}{counts[2]:>9}{counts[3]:>7}")
+    if not seeding:
+        return "\n".join(lines)
+
+    radius, cutoff = int(seeding[-1]["min_peak_distance"]), float(seeding[-1]["mad_correlation_threshold"])
+    images = [(record["correlation_image"], float(record["mad_correlation_threshold"])) for record in seeding]
+    images.append((list(passes.values())[-1]["correlation_image_after"], cutoff))
+    width = images[0][0].shape[1]
+    ends = {name: load_signals(record, "end")[0] for name, record in passes.items()}
+    peaks = {name: _find_peaks_csc(end, width) for name, end in ends.items()}
+    spots = _find_spots(images, radius)
+    distance = np.linalg.norm(spots[:, None] - list(peaks.values())[-1][None], axis=2).min(axis=1, initial=np.inf)
+    spots = spots[distance > radius]
+    lines += ["", f"{len(spots)} SPOTS WITHOUT A SIGNAL OF THEIR OWN"]
+    for row, col in spots:
+        lines += ["", f"spot at ({row}, {col})"]
+        for name, record in passes.items():
+            events = [_describe_seeding(record, row, col, radius), *_describe_signals(record, row, col, radius)]
+            weights = ends[name][row * width + col].toarray().ravel()
+            if weights.any():
+                k = int(weights.argmax())
+                place = peaks[name][k]
+                events.append(f"covered by signal {k}, whose peak is {np.hypot(*(place - (row, col))):.0f} px away at "
+                              f"({place[0]}, {place[1]})")
+            else:
+                events.append("no signal covers it")
+            title = name.replace(" demixing", "")
+            lines += [f"  {title if i == 0 else '':20s}{event}" for i, event in enumerate(events)]
+        lines.append(f"  {'left over':20s}correlation {_max_near(record['correlation_image_after'], row, col, radius):.2f}")
+    return "\n".join(lines)
+
+
+def _find_peaks_csc(footprints: scipy.sparse.csc_matrix, width: int) -> np.ndarray:
+    """The (signals, 2) row and column of the largest pixel of each footprint."""
+    if footprints.shape[1] == 0:
+        return np.empty((0, 2), dtype=np.int64)
+    return np.stack(np.divmod(np.asarray(footprints.argmax(axis=0)).ravel(), width), axis=1)
+
+
+def _find_spots(images: list[tuple[np.ndarray, float]], radius: int) -> np.ndarray:
+    """The (spots, 2) local maxima above half the cutoff of each (image, cutoff), the first kept of those within radius."""
+    spots = np.empty((0, 2), dtype=np.int64)
+    for image, cutoff in images:
+        is_peak = (image == scipy.ndimage.maximum_filter(image, size=2 * radius + 1)) & (image > cutoff / 2)
+        for place in np.argwhere(is_peak):
+            if np.linalg.norm(spots - place, axis=1).min(initial=np.inf) > radius:
+                spots = np.vstack([spots, place])
+    return spots[np.lexsort(spots.T[::-1])]
+
+
+def _max_near(image: np.ndarray, row: int, col: int, radius: int) -> float:
+    """The largest value of image within radius pixels of (row, col)."""
+    rows, cols = np.ogrid[:image.shape[0], :image.shape[1]]
+    return float(image[(rows - row) ** 2 + (cols - col) ** 2 <= radius ** 2].max())
+
+
+def _describe_seeding(record: dict, row: int, col: int, radius: int) -> str:
+    """Whether a pass seeded a signal at a spot, and why not."""
+    if "candidates" not in record:
+        return "this pass does not seed"
+    value, cutoff = _max_near(record["correlation_image"], row, col, radius), float(record["mad_correlation_threshold"])
+    text = f"correlation {value:.2f}, cutoff {cutoff:.2f}: "
+    if value <= cutoff:
+        return text + "below the cutoff, no seed"
+    distance = np.linalg.norm(record["candidates"] - (row, col), axis=1)
+    if distance.min(initial=np.inf) > radius:
+        nearest = f"; nearest peak {distance.min():.0f} px away" if distance.size else ""
+        return text + "above the cutoff, but no peak of its own" + nearest
+    k = int(distance.argmin())
+    text += f"peak {distance[k]:.0f} px away at ({record['candidates'][k][0]}, {record['candidates'][k][1]}), "
+    if record["candidate_is_seeded"][k]:
+        return text + "seeded"
+    partner = int(record["candidate_duplicate_of"][k])
+    seed = "" if partner < 0 else (f"; repeats the seed at ({record['candidates'][partner][0]}, "
+                                   f"{record['candidates'][partner][1]}), r {record['candidate_duplicate_correlation'][k]:.2f}")
+    return (text + f"dropped as redundant: {record['candidate_remaining_norm'][k]:.2f} of its trace is new, "
+                   f"residual_threshold {float(record['residual_threshold']):.2f}" + seed)
+
+
+def _describe_signals(record: dict, row: int, col: int, radius: int) -> list[str]:
+    """What merged, deleted or dropped the signals that started a pass within radius pixels of a spot."""
+    texts = []
+    if "given_dropped_location" in record:
+        for place in record["given_dropped_location"]:
+            if np.hypot(*(place - (row, col))) <= radius:
+                texts.append("the signal of the pass before was dropped here: its trace fitted to this movie is zero")
+    location, fate = record["signal_location"], record["signal_fate"]
+    for k in np.flatnonzero(np.linalg.norm(location - (row, col), axis=1) <= radius):
+        for pair in np.flatnonzero((record["merge_signals"] == k).any(axis=1)):
+            other = location[record["merge_signals"][pair][record["merge_signals"][pair] != k][0]]
+            texts.append(f"merged with the signal at ({other[0]}, {other[1]}): overlap {record['merge_overlap'][pair]:.2f} "
+                         f"over {float(record['merge_overlap_threshold']):.2f}, r {record['merge_correlation'][pair]:.2f}, "
+                         f"iteration {record['merge_iteration'][pair]}")
+        if fate[k] > FATES.index("merged"):
+            texts.append(f"{FATES[fate[k]]}, brightness {record['signal_brightness'][k]:.3g}, iteration {record['signal_iteration'][k]}")
+    return texts

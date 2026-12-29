@@ -5,7 +5,7 @@ import pytest
 import torch
 
 import fastophys
-from fastophys.demixing import DemixingDebug, check_compression, load_debug, load_signals
+from fastophys.demixing import DemixingDebug, check_compression, format_debug, load_debug, load_signals
 from fastophys.demixing.debug import FATES, compare_to_seeds
 from test_pipelines import cells_movie, close_log
 
@@ -25,7 +25,7 @@ def test_signals_are_followed_through_a_merge_and_a_deletion():
     record = debug.passes[0]
     assert record["signal_location"].tolist() == [[0, 3], [1, 2], [1, 3], [2, 2], [3, 4]]
     assert [FATES[k] for k in record["signal_fate"]] == ["deleted: empty footprint", "merged", "deleted: min_brightness",
-                                                               "merged", "kept"]
+                                                         "merged", "kept"]
     assert record["signal_final_index"].tolist() == [-1, 1, -1, 1, 0]
     assert record["signal_iteration"].tolist() == [7, 4, 8, 4, -1]
     assert record["signal_brightness"][2] == pytest.approx(0.1)
@@ -72,6 +72,22 @@ def test_a_signal_dropped_between_the_filtered_and_unfiltered_passes_is_reported
     assert record["given_dropped_location"].tolist() == [[20, 20]]
 
 
+def test_a_pass_that_deleted_every_signal_is_reported():
+    debug = DemixingDebug()
+    image = np.zeros((20, 20))
+    image[5, 5] = 0.9
+    seed = {"candidate_remaining_norm": np.array([np.nan]), "candidate_duplicate_of": np.array([-1])}
+    debug.record_seeding({"correlation_image": image, **seed}, np.array([[5, 5]]), np.array([True]),
+                         mad_correlation_threshold=0.5, residual_threshold=0.3, min_peak_distance=2)
+    a = torch.zeros(400, 1)
+    a[5 * 20 + 5] = 1.0
+    debug.start_nmf(a.to_sparse_csr(), fov_width=20, c=torch.ones(9, 1))
+    debug.record_support_check(np.array([False]), np.array([0.1]), min_brightness=0.5)
+    debug.record_end(image, torch.zeros(400, 0).to_sparse_coo(), torch.zeros(9, 0))
+    text = format_debug({"filtered demixing pass 1": debug.passes[0]})
+    assert "spot at (5, 5)" in text and "deleted: min_brightness" in text and "no signal covers it" in text
+
+
 def test_the_compression_check_finds_a_cell_that_was_removed():
     rng = np.random.default_rng(0)
     traces = rng.random((900, 3))
@@ -91,7 +107,7 @@ def test_the_compression_check_finds_a_cell_that_was_removed():
     assert image[30, 10] > 0.9 and abs(image[10, 10]) < 0.1 and abs(image[10, 30]) < 0.1
     removed = movie - compressed[:].numpy()
     assert image[20, 20] == pytest.approx(np.mean([np.corrcoef(removed[:, 20, 20], removed[:, r, c])[0, 1]
-                                                   for r, c in ((19, 20), (21, 20), (20, 19), (20, 21))]) , abs=1e-3)
+                                                   for r, c in ((19, 20), (21, 20), (20, 19), (20, 21))]), abs=1e-3)
 
 
 def test_debug_run_matches_a_plain_run_and_its_record_matches_the_results(tmp_path):
@@ -135,6 +151,11 @@ def test_debug_run_matches_a_plain_run_and_its_record_matches_the_results(tmp_pa
             assert record["history_pixels"].shape == (len(record["signal_fate"]), len(record["history_iteration"]))
             assert ((record["history_pixels"][:, -1] == -1) == (record["signal_final_index"] < 0)).all()
             before = end, traces_end
+    log = next(path.parent.glob("*.log")).read_text()
+    text = format_debug(passes)
+    assert text in log and all(name.replace(" demixing", "") in text for name in passes if name != "compression")
+    assert f"min_peak_distance         {int(passes['filtered demixing pass 1']['min_peak_distance'])}" in text
+    assert "support_threshold" in text and "SPOTS WITHOUT A SIGNAL OF THEIR OWN" in text
     final_footprints = results[True].spatial_demixed.to_dense().numpy()
     np.testing.assert_allclose(before[0].toarray(), final_footprints, rtol=1e-5)
     last = [record for record in passes.values() if "end_background_term1" in record][-1]

@@ -3810,7 +3810,9 @@ class DemixingState(SignalProcessingState):
         self.precompute_quantities()
         if self.debug is not None:
             self.debug.start_nmf(self.a, self.fov_width, c=self.c, merge_threshold=merge_threshold,
-                                 merge_overlap_threshold=merge_overlap_threshold)
+                                 merge_overlap_threshold=merge_overlap_threshold, support_threshold=np.asarray(support_threshold),
+                                 ring_radius=ring_radius, final_refit_radius=final_refit_radius,
+                                 final_refit_iters=final_refit_iters)
         self.W = RingModel(
             self.shape[0], self.shape[1], ring_radius, self.device
         )
