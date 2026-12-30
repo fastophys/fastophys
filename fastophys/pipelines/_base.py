@@ -389,7 +389,7 @@ class BasePipeline(ABC):
         logger.info(f"reusing {', '.join(names)} from {resume}")
         filepath_config = resume.parent / "config.json"
         earlier = json.loads(filepath_config.read_text()) if filepath_config.is_file() else {}
-        reused = ["motion_correct_config"] + (["compress_config"] if reuse_compression else [])
+        reused = ["motion_correct_config"] + (["compress_config", "compression_detrender"] if reuse_compression else [])
         steps = ["motion correction"] + (["compression"] if reuse_compression else [])
         self.inputs = {**earlier.get("inputs", {}), **self.inputs}
         self.configs_reused = {name: value for name, value in earlier.get("configs", {}).items() if name in reused}

@@ -26,4 +26,7 @@ from .compression_strategies import (
     CompressStrategy as CompressStrategy,
     CompressDenoiseStrategy as CompressDenoiseStrategy,
 )
-from .preprocessing import SplineDetrend as SplineDetrend
+from .preprocessing import (
+    SplineDetrend as SplineDetrend,
+    PhotobleachingDetrend as PhotobleachingDetrend,
+)
