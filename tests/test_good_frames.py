@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from fastophys.arrays import OphysArray
+from fastophys.compression.decomposition import _read_tile
 from fastophys.compression import CompressionArray
 from fastophys.io import OpenedResults, read_good_frames
 from fastophys.motion_correction.gradient_strategy import GradientRegistrationArray
@@ -227,3 +228,15 @@ def test_a_resumed_widefield_run_infills_its_compression_with_the_earlier_runs_g
     # an infilled compression has zero temporal components at the frames left out, so those frames are its mean image
     assert torch.allclose(compressed[:50], compressed[:1].expand(50, -1, -1))
     assert not torch.allclose(compressed[50:52], compressed[:2])
+
+
+@pytest.mark.parametrize("negative_indicator", [False, True])
+def test_a_tile_held_in_host_memory_never_goes_through_the_compute_device(negative_indicator):
+    movie = np.random.default_rng(0).random((6, 12, 12), dtype=np.float32)
+    # the meta device drops the data, so a tile that passed through it could not come back
+    ophys = OphysArray(movie, negative_indicator=negative_indicator, mean_image=movie.mean(axis=0))
+    ophys._device = ophys.output_device = torch.device("meta")
+    tile = _read_tile(ophys, (slice(None), slice(0, 5), slice(2, 9)), "cpu")
+    expected = 2 * movie.mean(axis=0) - movie if negative_indicator else movie
+    np.testing.assert_allclose(tile.numpy(), expected[:, 0:5, 2:9], atol=1e-6)
+    assert ophys.output_device.type == "meta"
