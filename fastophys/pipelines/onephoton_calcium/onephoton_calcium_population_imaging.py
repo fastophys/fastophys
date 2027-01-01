@@ -92,13 +92,14 @@ class OnePhotonCalciumPipeline(BasePipeline):
 
         # the init of the first unfiltered pass is replaced by the filtered results in run()
         unfiltered_passes = []
-        for corr in (0.8, 0.8, 0.6):
+        for index_pass, corr in enumerate((0.8, 0.8, 0.6)):
             current_pass = SinglepassDemixingConfig(
                 SuperpixelInitConfig(mad_correlation_threshold=corr,
                                      min_peak_distance=min_peak_distance,
                                      mad_threshold=1,
                                      residual_threshold=0.3,
                                      patch_size=(40, 40),
+                                     carry_background=index_pass > 0,
                                      sign=default_sign),
                 NMFConfig(maxiter=40,
                           support_threshold=(0.95, 0.6),

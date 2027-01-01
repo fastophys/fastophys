@@ -10,6 +10,8 @@ def test_pipeline_reports_the_tuned_settings():
     assert pipeline.min_brightness == 0.5
     assert [p.InitConfig.mad_correlation_threshold for p in pipeline.unfiltered_demixing_config.DemixingConfigs] \
         == [0.8, 0.8, 0.6]
+    assert [p.InitConfig.carry_background for p in pipeline.unfiltered_demixing_config.DemixingConfigs] \
+        == [False, True, True]
     assert all(p.NMFConfig.deletion_threshold == -1 and p.NMFConfig.merge_threshold == 0.8
                for p in pipeline.demixing_passes())
 
