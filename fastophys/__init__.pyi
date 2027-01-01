@@ -37,6 +37,7 @@ from .compression import (
     CompressStrategy as CompressStrategy,
     CompressDenoiseStrategy as CompressDenoiseStrategy,
     SplineDetrend as SplineDetrend,
+    PhotobleachingDetrend as PhotobleachingDetrend,
 )
 from .motion_correction import (
     FilteredArray as FilteredArray,

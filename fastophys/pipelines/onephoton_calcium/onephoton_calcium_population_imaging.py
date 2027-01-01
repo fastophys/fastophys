@@ -1,6 +1,7 @@
 import fastophys
 from fastophys.arrays import LazyFrameLoader, ArrayLike
 
+from fastophys.compression.preprocessing import PhotobleachingDetrend
 from fastophys.pipelines._base import BasePipeline
 from fastophys.pipelines.configs.motion_correction_configs import (PiecewiseRigidMotionCorrectionConfig,
                                                                  MotionCorrectionConfigs, MotionCorrectionFilterConfig, SpatialHighpassMotionCorrectionConfig)
@@ -175,6 +176,7 @@ class OnePhotonCalciumPipeline(BasePipeline):
             exclude_border_radius: int = 0,
             remove_intermediates: bool = False,
             compute_raw_correlation: bool = False,
+            compression_detrender: Literal["spline", "photobleaching"] = "spline",
             stop_after: Literal["registration", "compression", "demixing"] = "demixing",
             resume: str | Path | None = None) -> Path:
         """
@@ -189,6 +191,9 @@ class OnePhotonCalciumPipeline(BasePipeline):
             remove_intermediates (bool): Drop the CompressionArray group once demixing is done
             compute_raw_correlation (bool): also store raw_residual_correlation_image, the local correlation
                 image of the registered movie minus the raw-scale signals and background. Skipped when the run has no movie
+            compression_detrender: what the compression takes out of each pixel as its slow trend. "spline" follows any
+                drift slower than its 15 s window, slow responses included; "photobleaching" removes only a decay, see
+                PhotobleachingDetrend. The demixing passes use the spline either way
             stop_after: the last stage to run: "registration" writes the shifts and template and ends,
                 "compression" ends once the compression is written, "demixing" runs everything
             resume: an earlier results file copied into the new run folder: its registration is applied to
@@ -201,6 +206,8 @@ class OnePhotonCalciumPipeline(BasePipeline):
             raise ValueError(f"If compress_config is a string, it can only be `skip`")
         if reuse_compression and stop_after != "demixing":
             raise ValueError('compress_config "skip" reuses a compression for its demixing; stop_after leaves nothing to run')
+        if compression_detrender not in ("spline", "photobleaching"):
+            raise ValueError(f'compression_detrender must be "spline" or "photobleaching", got {compression_detrender!r}')
         if stop_after == "registration" and isinstance(self.motion_correct_config, str) and resume is None:
             raise ValueError('stop_after "registration" with motion_correct_config "skip" has nothing to write')
         if data is None and not reuse_compression:
@@ -209,6 +216,7 @@ class OnePhotonCalciumPipeline(BasePipeline):
         self.run_config = {"frame_rate": frame_rate, "exclude_border_radius": exclude_border_radius,
                            "indicator_polarity": indicator_polarity, "remove_intermediates": remove_intermediates,
                            "compute_raw_correlation": compute_raw_correlation,
+                           "compression_detrender": compression_detrender,
                            "stop_after": stop_after, "resume": None if resume is None else str(resume)}
         results_path = self.results_path(base)
         stored = None if resume is None else self.resume(resume, results_path, reuse_compression)
@@ -235,10 +243,13 @@ class OnePhotonCalciumPipeline(BasePipeline):
 
         if not reuse_compression:
             compress_strategy = self.compress_strategy(self.compress_config, shift_mask)
-            compress_strategy.detrender = self.spline_detrender(data.shape[0], frame_rate, window_seconds=15,
-                                                                knot_seconds=10,
-                                                                sigma_seconds=0.3,
-                                                                edge_mode="line")
+            if compression_detrender == "photobleaching":
+                compress_strategy.detrender = PhotobleachingDetrend(data.shape[0], frame_rate, device=self.torch_device)
+            else:
+                compress_strategy.detrender = self.spline_detrender(data.shape[0], frame_rate, window_seconds=15,
+                                                                    knot_seconds=10,
+                                                                    sigma_seconds=0.3,
+                                                                    edge_mode="line")
 
             with self.step("compression"):
                 compressed_results = compress_strategy.compress(moco_data)

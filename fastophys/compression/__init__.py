@@ -15,5 +15,6 @@ __all__ = [
     "CompressionResidualArray",
     "CompressStrategy",
     "CompressDenoiseStrategy",
-    "SplineDetrend"
+    "SplineDetrend",
+    "PhotobleachingDetrend",
 ]

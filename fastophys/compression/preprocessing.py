@@ -579,6 +579,94 @@ class MaximinSplineDetrend(SplineDetrenderBase):
             detrended = torch.addmm(data, self.basis, coeffs, alpha=-1)
         return detrended, coeffs
 
+
+class PhotobleachingDetrend(SplineDetrenderBase):
+    """
+    Detrender for photobleaching: fits each trace with a constant plus decaying exponentials whose amplitudes are never
+    negative, so the baseline can only fall. Responses stay in the trace however long they last, where a spline
+    follows, and so removes, those longer than its window. It does not follow a baseline that rises or drifts.
+
+    The fit is an iteratively reweighted least squares on time bins. Bins above the baseline lose weight faster than
+    bins below it, so the baseline runs under the responses.
+    """
+
+    def __init__(
+        self,
+        num_frames: int,
+        frame_rate: float,
+        time_constants_seconds: Sequence[float] = (60, 200, 700, 2500),
+        bin_seconds: float = 1.0,
+        num_iterations: int = 25,
+        pixel_batch_size: int = 4096,
+        device: str | torch.device = "cpu",
+    ):
+        """
+        Args:
+            num_frames: Length of the time axis.
+            frame_rate: Frames per second.
+            time_constants_seconds: Time constants of the exponentials.
+            bin_seconds: Length of the time bins the fit is made on.
+            num_iterations: Number of reweighted fits.
+            pixel_batch_size: Traces fitted at once; lower it to use less device memory.
+            device: Device for the basis.
+        """
+        super().__init__()
+        if frame_rate <= 0:
+            raise ValueError(f"frame_rate must be > 0, got {frame_rate}")
+        if len(time_constants_seconds) < 1 or min(time_constants_seconds) <= 0:
+            raise ValueError(f"time_constants_seconds must all be > 0, got {tuple(time_constants_seconds)}")
+        self.bin_frames = max(1, round(bin_seconds * frame_rate))
+        num_bins = num_frames // self.bin_frames
+        if num_bins < len(time_constants_seconds) + 2:
+            raise ValueError(f"{num_frames} frames at {frame_rate:g} fps make {num_bins} bins of {bin_seconds:g} s; "
+                             f"{len(time_constants_seconds)} exponentials need at least {len(time_constants_seconds) + 2}")
+        self.num_iterations = num_iterations
+        self.pixel_batch_size = pixel_batch_size
+        seconds = torch.arange(num_frames, dtype=torch.float32) / frame_rate
+        time_constants = torch.tensor(time_constants_seconds, dtype=torch.float32)
+        decays = torch.exp(-seconds[:, None] / time_constants)
+        self.register_buffer("basis", torch.cat([torch.ones(num_frames, 1), decays], dim=1).to(device))
+
+    def forward(self, data: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        Args:
+            data: (num_frames, num_pixels) tensor.
+
+        Returns:
+            detrended: (num_frames, num_pixels), data minus the fitted baseline.
+            coeffs:    (1 + number of exponentials, num_pixels), the constant and the amplitudes.
+        """
+        coeffs = torch.cat([self._fit(traces) for traces in data.split(self.pixel_batch_size, dim=1)], dim=1)
+        return torch.addmm(data, self.basis, coeffs, alpha=-1), coeffs
+
+    def _bin(self, x: torch.Tensor) -> torch.Tensor:
+        """Mean over each time bin: (num_frames, k) -> (num_bins, k). Frames past the last whole bin are left out."""
+        num_bins = x.shape[0] // self.bin_frames
+        return x[:num_bins * self.bin_frames].reshape(num_bins, self.bin_frames, -1).mean(dim=1)
+
+    def _fit(self, data: torch.Tensor) -> torch.Tensor:
+        """The coefficients of the baseline of each trace: (num_frames, num_pixels) -> (spline_rank, num_pixels)."""
+        y, x = self._bin(data), self._bin(self.basis[:, 1:])
+        steps = torch.diff(y, dim=0)
+        noise = 1.4826 / 2 ** 0.5 * (steps - steps.median(dim=0).values).abs().median(dim=0).values
+        noise = noise.clamp_min(1e-6)
+        weights = torch.ones_like(y)
+        amplitudes = torch.zeros(x.shape[1], y.shape[1], device=y.device, dtype=y.dtype)
+        for _ in range(self.num_iterations):
+            weights = weights / weights.sum(dim=0)
+            x_mean, y_mean = x.T @ weights, (weights * y).sum(dim=0)
+            gram = torch.einsum("bi,bj,bp->ijp", x, x, weights) - x_mean[:, None] * x_mean[None]
+            target = x.T @ (weights * y) - x_mean * y_mean
+            for _ in range(30):  # coordinate descent for the nonnegative least squares
+                for k in range(len(amplitudes)):
+                    gradient = target[k] - (gram[k] * amplitudes).sum(dim=0) + gram[k, k] * amplitudes[k]
+                    amplitudes[k] = (gradient / gram[k, k].clamp_min(1e-12)).clamp_min(0)
+            constant = y_mean - (x_mean * amplitudes).sum(dim=0)
+            residual = (y - constant - x @ amplitudes) / noise
+            weights = torch.where(residual > 0, 1 / (1 + residual ** 2), 1 / (1 + (residual / 6) ** 2))
+        return torch.cat([constant[None], amplitudes])
+
+
 def rolling_max(x: torch.Tensor, window: int) -> torch.Tensor:
     """
     Sliding-window maximum along the last dimension: the same values as
