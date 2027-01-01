@@ -52,7 +52,7 @@ class OphysArray(ArrayLike):
                 so it reads as positively tuned (see class docstring).
             include_mean (bool): If True, getitem returns frames with their baseline (the mean image). If False,
                 getitem returns the mean-subtracted movie.
-            device (str): Which device to perform computations/return the tensor from getitem
+            device (str): Which device to perform computations; getitem also returns there unless output_device is changed
             batch_size (int): Number of frames loaded at a time when computing the mean image
             good_frames (np.ndarray | torch.Tensor | list | None): Optional 1D binary vector of length dataset.shape[0].
                 Only frames labeled 1 are exposed: shape[0] becomes good_frames.sum(), and all temporal indexing
@@ -63,6 +63,7 @@ class OphysArray(ArrayLike):
         """
         self._dataset = dataset
         self._device = device
+        self.output_device = device  # where getitem returns frames
         self._batch_size = batch_size
         self._negative_indicator = negative_indicator
         self._invert_negative = invert_negative
@@ -277,7 +278,7 @@ class OphysArray(ArrayLike):
             i = frame_indexer % self._dataset.shape[0]
             frame_indexer = slice(i, i + 1)
         spatial = normalize_spatial_indexer(item, self.shape[1:])
-        data_subset = torch.as_tensor(self._dataset[(frame_indexer, *spatial)]).to(self.device).to(self.dtype) #Ensures consistent indexing scheme
+        data_subset = torch.as_tensor(self._dataset[(frame_indexer, *spatial)]).to(self.output_device).to(self.dtype) #Ensures consistent indexing scheme
         view = self._displayed_view(data_subset, spatial, include_mean)
         if self._frame_map is None or not self._infill:
             return view
@@ -293,7 +294,7 @@ class OphysArray(ArrayLike):
             return data_subset  # already the positive view with its baseline: no mean needed
 
         # Check if spatial cropping occurred, deal with mean image accordingly
-        mean_image = self._get_mean()
+        mean_image = self._get_mean().to(data_subset.device)
         if test_spatial_crop_effect(spatial, self.shape[1:]):
             mean_crop = mean_image[spatial]
         else:
