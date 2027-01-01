@@ -501,6 +501,9 @@ class SingleSessionDemixingVis:
                 self._ndw_fov.figure[name].title = array.current
             self._fov_subplot = self._ndw_fov.figure[next(iter(self._panels))]
             self._ndw_fov.figure.set_imgui_right_click(SourceRightClickMenu(self._panel_choices, self._set_source))
+            # wgpu's imgui renderer drops keys missing from its KEY_MAP, which leaves out space (play / pause)
+            renderer = self._ndw_fov.figure.imgui_renderer
+            renderer.KEY_MAP = {**renderer.KEY_MAP, " ": imgui.Key.space}
             self._summary = SummaryImageViewer(self._ndw_fov.figure, title="Static images")
         else:
             if frames_changed:
@@ -1672,6 +1675,8 @@ class SingleSessionDemixingVis:
         if pressed(DEMIXING["masks"]) and self._contours is not None:
             self._show_masks = not self._show_masks
             self._refresh_masks()
+        if pressed(DEMIXING["play"]):
+            self._toggle_play()
         if pressed(DEMIXING["contours"]):
             self._set_contours(not self._show_contours)
         if pressed(DEMIXING["follow"]):
@@ -1691,6 +1696,13 @@ class SingleSessionDemixingVis:
             self._help_open = not self._help_open
         if pressed(DEMIXING["keybinds"]):
             self._keybinds_open = not self._keybinds_open
+
+    def _toggle_play(self):
+        """Play or pause the movie, as the play and pause buttons under the panels do."""
+        sliders = self.fov_widget._sliders_ui
+        sliders._playing["time"] = not sliders._playing["time"]
+        # 0 lets the next frame advance at once, as the play button does
+        sliders._last_frame_time["time"] = 0
 
     def _step_frame(self, delta: int):
         """Move the time index by delta frames; every panel and the trace playhead follow."""

@@ -10,6 +10,7 @@ from fastophys.demixing.curation import update_signals, write_curated, latest_re
 from fastophys.demixing.cell_stats import CellStats
 from fastophys.demixing.raw_traces import estimate_temporal_demixed_raw, estimate_temporal_demixed_trend, estimate_raw_residual_correlation_image
 from fastophys.demixing.despeckle import despeckle, despeckle_summary, plot_despeckle
+from fastophys.demixing.debug import DemixingDebug, load_debug, load_signals, check_compression, format_debug
 
 __all__ = [
     "SignalsArray",
@@ -35,5 +36,10 @@ __all__ = [
     "despeckle",
     "despeckle_summary",
     "plot_despeckle",
+    "DemixingDebug",
+    "load_debug",
+    "load_signals",
+    "check_compression",
+    "format_debug",
 ]
 

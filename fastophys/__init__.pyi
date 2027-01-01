@@ -74,6 +74,11 @@ from .demixing import (
     despeckle as despeckle,
     despeckle_summary as despeckle_summary,
     plot_despeckle as plot_despeckle,
+    DemixingDebug as DemixingDebug,
+    load_debug as load_debug,
+    load_signals as load_signals,
+    check_compression as check_compression,
+    format_debug as format_debug,
 )
 from .visualization import (
     CompressionVis as CompressionVis,

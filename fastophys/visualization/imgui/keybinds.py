@@ -61,6 +61,7 @@ DEMIXING: Mapping[str, Bind] = {
     "shift_click": Bind("shift + click", "add a signal or drawn roi to the group; in the table, every row up to it"),
     "scroll": Bind("shift / alt + scroll", "in the trace plot, zoom x only / y only"),
     "masks": MASKS,
+    "play": Bind("space", "play or pause the movie", imgui.Key.space),
     "contours": Bind("c", "toggle every other footprint's contour", imgui.Key.c),
     "follow": Bind("f", "center the view on the selection and keep following it", imgui.Key.f),
     "trace_follow": Bind(
@@ -133,6 +134,7 @@ MULTISESSION: Mapping[str, Bind] = {
     "right": Bind("right", "every panel on one session: the panels scroll left", imgui.Key.right_arrow, repeat=True),
     "page_back": Bind("[", "every panel back one page of sessions", imgui.Key.left_bracket),
     "page_next": Bind("]", "every panel on one page of sessions", imgui.Key.right_bracket),
+    "play": Bind("space", "play or pause the movie", imgui.Key.space),
     "double_click": Bind("double-click", "on a footprint in any panel: select its cluster in every session"),
     "scroll": Bind("shift / alt + scroll", "in the trace plot, zoom x only / y only"),
     "contours": Bind("c", "toggle every other footprint's contour", imgui.Key.c),
